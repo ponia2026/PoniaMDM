@@ -307,13 +307,13 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         </div>
         <template v-if="run">
           <div class="shots">
-            <figure v-for="n in ['s1', 's5', 'last']" :key="n">
-              <img v-if="run.shots.includes(n)" :src="shotUrl(n)" alt="" />
-              <div v-else class="noshot">{{ t('v.no_shot') }}</div>
+            <figure v-for="n in ['s1', 's4', 's5', 's7', 'last'].filter(n => run.shots.includes(n) && !(n === 'last' && run.shots.includes('s7')))" :key="n">
+              <img :src="shotUrl(n)" alt="" />
               <figcaption>{{ t('v.shot_' + n) }}</figcaption>
             </figure>
           </div>
           <p class="hint">{{ t('v.evidence', { core: openCore, auto: t('vr.run_' + run.auto), ms: run.first_frame_ms >= 0 ? run.first_frame_ms : '—', changes: run.changes, frames: run.frames }) }}<span v-if="run.fail_stage"> · {{ t('stage.' + run.fail_stage) }}</span> · {{ t('v.ev_' + (run.evidence || 'black')) }}</p>
+          <p class="hint" v-if="!run.shots.length">{{ t('v.no_shot') }}</p>
           <p class="hint" v-if="run.reason">{{ run.reason }}</p>
           <div class="row">
             <button :class="{ primary: run.human === 'ok' }" @click="confirm('ok')">{{ t('v.human_ok') }}</button>
@@ -354,7 +354,7 @@ button.stop:hover:not(:disabled) { background:var(--err); color:#fff; filter:bri
 .vsplit.two .vleft { flex:1 1 52% }
 .vsplit .detail { flex:0 0 46%; min-width:0; margin-top:0; overflow-y:auto }
 .between { justify-content:space-between }
-.shots { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin:6px 0 }
+.shots { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px,1fr)); gap:8px; margin:6px 0 }
 .shots figure { margin:0 }
 .shots img, .noshot { width:100%; aspect-ratio:4/3; object-fit:contain; background:#000; border-radius:4px; display:flex; align-items:center; justify-content:center; color:#999; font-size:12px; image-rendering:pixelated }
 .shots figcaption { text-align:center; font-size:12px; color:var(--mut) }

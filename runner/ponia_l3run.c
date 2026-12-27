@@ -6,7 +6,7 @@
  *
  *   ponia-l3run <core library> <game file> [--system-dir DIR] [--save-dir DIR] [--frames N]
  *               [--option key=value ...]   core options; every other option keeps the core's default
- *               [--snapshot DIR]           save s1.bmp, s5.bmp and last.bmp (1 s, 5 s, last frame) into DIR
+ *               [--snapshot DIR]           save s1.bmp, s4.bmp, s7.bmp and last.bmp (1 s, 4 s, 7 s, last frame) into DIR
  *
  * Output on stdout, one JSON object per line:
  *   {"stage":"core_init"} ... progress lines, so a caller that has to kill a stuck run knows how far it got
@@ -183,10 +183,10 @@ static FILE *open_utf8(const char *path) { return fopen(path, "rb"); }
 static FILE *create_utf8(const char *path) { return fopen(path, "wb"); }
 #endif
 
-/* ---- snapshots: three frames saved as 24-bit BMP for a person to look at ----------------------- */
+/* ---- snapshots: four frames saved as 24-bit BMP for a person to look at ----------------------- */
 
 static const char *snapshot_dir;
-static unsigned long snap_at[2];                              /* frame numbers of the 1 s and 5 s pictures */
+static unsigned long snap_at[3];                              /* frame numbers of the 1 s, 4 s and 7 s pictures */
 static uint8_t *last_frame;                                   /* latest frame, packed, in the core's format */
 static unsigned last_w, last_h;
 
@@ -342,7 +342,8 @@ static void video_refresh(const void *data, unsigned width, unsigned height, siz
     have_last = 1;
     if (snapshot_dir) {
         if (frames_run == snap_at[0]) write_bmp("s1", (const uint8_t *)data, width, height, pitch);
-        if (frames_run == snap_at[1]) write_bmp("s5", (const uint8_t *)data, width, height, pitch);
+        if (frames_run == snap_at[1]) write_bmp("s4", (const uint8_t *)data, width, height, pitch);
+        if (frames_run == snap_at[2]) write_bmp("s7", (const uint8_t *)data, width, height, pitch);
         keep_frame(data, width, height, pitch);
     }
 }
@@ -443,8 +444,9 @@ static int run(int argc, char **argv) {
     p_retro_get_system_av_info(&av);
     double fps = av.timing.fps > 1.0 && av.timing.fps < 1000.0 ? av.timing.fps : 60.0;
     const unsigned long total = (unsigned long)frames_wanted;
-    snap_at[0] = (unsigned long)fps;
-    snap_at[1] = (unsigned long)(fps * 5);
+    snap_at[0] = (unsigned long)fps - 1;                  /* 0-based: the 60th frame at 60 fps */
+    snap_at[1] = (unsigned long)(fps * 4) - 1;
+    snap_at[2] = (unsigned long)(fps * 7) - 1;
 
     stage("driver");
     for (frames_run = 0; frames_run < total; ++frames_run) {

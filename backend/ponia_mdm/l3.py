@@ -14,8 +14,8 @@ import sys
 
 from . import settings
 
-SNAPSHOTS = ("s1", "s5", "last")   # pictures the runner saves: 1 s, 5 s, last frame
-RUN_FRAMES = 300             # frames per run (PoniaIdent METADATA.md section 5: a fixed number, 30 or more)
+SNAPSHOTS = ("s1", "s4", "s5", "s7", "last")   # pictures the runner saves: 1 s, 4 s, 7 s, last frame (s5 only in older runs)
+RUN_FRAMES = 420             # frames per run (PoniaIdent METADATA.md section 5: a fixed number, 30 or more)
 WALL_TIMEOUT = 30            # wall-clock seconds before a run is given up (no result is written)
 FAIL_STAGES = ("load", "core_init", "driver", "video", "timeout")
 # PoniaIdent's name for the build the runs are made on; it is the `--target` of l3_add_runs.py.
