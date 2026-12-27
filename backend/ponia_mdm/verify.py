@@ -24,6 +24,8 @@ Row fields (sent to the UI as they are):
 import hashlib
 import json
 import os
+import re
+import struct
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -35,6 +37,67 @@ VERDICTS = ("ok", "partial", "fail")
 CACHE_VERSION = 2
 STILL_CHANGES = 3             # fewer picture changes than this count as a picture that did not move
 PARALLEL_RUNS = 3            # games run at the same time (each in its own process)
+
+
+# A core's own words for "a ROM of this game is not there (or is the wrong one)": the game could not be
+# started because of the files, which says nothing about whether the core can play it.
+MISSING_ROM = re.compile(r"NOT FOUND|is required|WRONG CHECKSUM|\bmissing\b", re.I)
+DRAWN_NONBLACK = 0.005        # share of non-black pixels that counts as something drawn
+DRAWN_COLOURS = 3             # distinct colours (4 bits per channel) in a picture that was drawn
+
+
+def _reclassify(run):
+    """A refusal that is only about missing ROM files is not a result about the core."""
+    if run.get("auto") == "fails" and run.get("fail_stage") in ("load", "") and MISSING_ROM.search(run.get("reason") or ""):
+        run["auto"], run["fail_stage"] = "none", "missing_rom"
+
+
+def _picture(path):
+    """(share of non-black pixels, set of coarse colours, fingerprint) of a 24-bit BMP, from a sample of its
+    pixels; None when the file cannot be read."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+        off, = struct.unpack_from("<I", data, 10)
+        w, h, _planes, bpp = struct.unpack_from("<iiHH", data, 18)
+        if bpp != 24 or w <= 0 or h == 0:
+            return None
+        h = abs(h)
+        stride = (w * 3 + 3) & ~3
+        sx, sy = max(1, w // 96), max(1, h // 64)
+        total = dark = 0
+        colours, fp = set(), []
+        for y in range(0, h, sy):
+            row = off + y * stride
+            for x in range(0, w, sx):
+                b, g, r = data[row + x * 3: row + x * 3 + 3]
+                total += 1
+                fp.append((r >> 4, g >> 4, b >> 4))
+                if r > 24 or g > 24 or b > 24:
+                    dark += 1
+                    colours.add((r >> 4, g >> 4, b >> 4))
+        return (dark / total if total else 0.0), colours, hash(tuple(fp))
+    except (OSError, struct.error, IndexError, ValueError):
+        return None
+
+
+def _drawn(run):
+    """Whether the pictures of a run show something: True / False, or None when there is nothing to look at.
+    Something is drawn when a picture is not (nearly) black with at least a few colours, or when the pictures
+    differ from each other."""
+    if "drawn" in run:
+        return run["drawn"]
+    stats = []
+    for n in run.get("shots") or []:
+        s = _picture(os.path.join(run.get("shot_dir") or "", n + ".bmp"))
+        if s:
+            stats.append(s)
+    if not stats:
+        return None
+    drawn = any(nb >= DRAWN_NONBLACK and len(cols) >= DRAWN_COLOURS for nb, cols, _ in stats) \
+        or (len({fp for _, _, fp in stats}) > 1 and any(nb >= DRAWN_NONBLACK for nb, _, _ in stats))
+    run["drawn"] = drawn
+    return drawn
 
 
 def _in_bios_dir(bios_dir, name):
@@ -118,10 +181,14 @@ def _needs_look(run):
     """An ok run is worth a person's look when nothing was drawn, or the picture hardly ever changed
     (a frozen error or warning screen). A picture that changed a few times is an ordinary start-up."""
     ev = run.get("evidence")
-    return ev == "black" or (ev == "still" and run.get("changes", 0) < STILL_CHANGES)
+    if not (ev == "black" or (ev == "still" and run.get("changes", 0) < STILL_CHANGES)):
+        return False
+    return _drawn(run) is not True      # a picture that shows something is an ordinary start-up screen
 
 
 def _refresh(row):
+    for r in (row.get("runs") or {}).values():
+        _reclassify(r)
     row["verdict"] = _final(row)
     row["review"] = any(r.get("auto") == "ok" and not r.get("human") and _needs_look(r)
                         for r in (row.get("runs") or {}).values())
@@ -277,6 +344,7 @@ class Verifier:
                        "date": time.strftime("%Y-%m-%d"),
                        "shots": [n for n in l3.SNAPSHOTS if os.path.isfile(os.path.join(shots, n + ".bmp"))],
                        "shot_dir": shots}
+                _reclassify(run)
                 with self._lock:
                     row["runs"][core] = run
                     _refresh(row)

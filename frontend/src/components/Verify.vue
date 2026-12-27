@@ -80,16 +80,13 @@ async function runPaths(paths) {
   catch (e) { err.value = errText(e) }
 }
 const runChosen = () => runPaths([...chosen.value])
-// Run again every file that was already run (e.g. after pointing to a BIOS folder).
-const tested = computed(() => st.value.rows.filter(r => runnable(r) && Object.keys(r.runs || {}).length))
+// Run again what is not known to play: files that failed, were never run, or were not recognised.
+const rerunRows = computed(() => st.value.rows.filter(r => runnable(r) && r.verdict !== 'ok'))
 const rerunTested = () => {
   // A second round is where the other cores are worth trying (files already known to play are skipped).
   if (props.cfg.cores !== 'all' && window.confirm(t('v.rerun_ask'))) props.cfg.cores = 'all'
-  return runPaths(tested.value.map(r => r.path))
+  return runPaths(rerunRows.value.map(r => r.path))
 }
-// The number on the button is only refreshed when no job is running.
-const testedN = ref(0)
-watch(() => [st.value.job.running, st.value.rows], () => { if (!st.value.job.running) testedN.value = tested.value.length }, { immediate: true })
 const foldSrc = ref(false)
 const foldSet = ref(false)
 const runnableN = computed(() => st.value.rows.filter(runnable).length)
@@ -106,10 +103,12 @@ async function writeback() {
 // ---- list: filters, search, groups, virtual scrolling
 const FILTERS = ['all', 'fail', 'review', 'missing', 'ok', 'unknown']
 const reviewed = r => Object.values(r.runs || {}).some(x => x.human)
+// Runs refused only because ROM files are missing, and none that played.
+const noRom = r => !r.verdict && Object.values(r.runs || {}).some(x => x.fail_stage === 'missing_rom')
 const match = (r, f) => f === 'all' ? true
   : f === 'fail' ? r.verdict === 'fail'
   : f === 'review' ? !!r.review
-  : f === 'missing' ? ['missing', 'needs'].includes(r.files)
+  : f === 'missing' ? ['missing', 'needs'].includes(r.files) || noRom(r)
   : f === 'ok' ? r.verdict === 'ok'
   : f === 'unknown' ? ['unknown', 'bios'].includes(r.files) : true
 const counts = computed(() => Object.fromEntries(FILTERS.map(f => [f, st.value.rows.filter(r => match(r, f)).length])))
@@ -146,7 +145,7 @@ const filesText = r => r.files === 'missing' ? t('vf.missing', { n: r.missing.le
   : r.files === 'needs' ? t('vf.needs', { set: r.needs.join(', ') }) : t('vf.' + r.files)
 const filesCls = r => ({ complete: 'ok', missing: 'warn', needs: 'err', unknown: 'mut', bios: 'mut' })[r.files]
 const playText = r => {
-  if (!r.verdict) return t('vr.untested')
+  if (!r.verdict) return noRom(r) ? t('vr.missing_rom') : t('vr.untested')
   const good = Object.entries(r.runs).filter(([, x]) => (x.human || x.auto) === 'ok').map(([c]) => c)
   return r.verdict === 'ok' ? t('vp.ok', { core: good[0] }) : t('vr.' + r.verdict)
 }
@@ -154,7 +153,7 @@ const playText = r => {
 const SHORT = { mame2003_plus: '2003+', mame2010: '2010', mamearcade: 'arcade' }
 const MARK = { ok: '✓', fail: '✗', fails: '✗', partial: '△' }
 const coreMarks = r => Object.entries(r.runs || {}).map(([c, x]) => (SHORT[c] || c) + ' ' + (MARK[x.human || x.auto] || '—')).join(' · ')
-const playCls = r => ({ ok: 'ok', partial: 'warn', fail: 'err' })[r.verdict] || 'mut'
+const playCls = r => ({ ok: 'ok', partial: 'warn', fail: 'err' })[r.verdict] || (noRom(r) ? 'warn' : 'mut')
 const headText = h => group.value === 'folder' ? (h === '.' ? t('v.root') : h) : t('vr.' + h)
 
 // ---- detail card
@@ -242,7 +241,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
     <div class="row">
       <button class="primary" :disabled="!cfg.path || st.job.running || (!cfg.l2 && !cfg.l3)" @click="start">{{ t('v.start') }}</button>
       <button :disabled="!chosen.size || st.job.running || !st.runner" @click="runChosen">{{ t('v.run_chosen', { n: chosen.size }) }}</button>
-      <button :disabled="!testedN || st.job.running || !st.runner" :title="t('v.rerun_tip')" @click="rerunTested">{{ t('v.rerun', { n: testedN }) }}</button>
+      <button :disabled="!rerunRows.length || st.job.running || !st.runner" :title="t('v.rerun_tip')" @click="rerunTested">{{ t('v.rerun') }}</button>
       <button v-if="st.job.running" class="stop" @click="cancel">{{ t('v.cancel') }}</button>
       <button :disabled="st.job.running || !st.plays.ok" :title="t('v.writeback_tip')" @click="writeback">{{ t('v.writeback') }}</button>
       <button :disabled="st.job.running || !ranAny" :title="t('v.export_tip')" @click="exportRuns">{{ t('v.export') }}</button>

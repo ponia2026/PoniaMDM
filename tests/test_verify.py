@@ -131,6 +131,43 @@ def test_second_round_skips_playable_files_and_tried_cores(isolated, monkeypatch
     assert v.job["files"] == 1 and v.job["files_done"] == 1 and v.job["total"] == 1
 
 
+def _bmp(path, pixels, w=8, h=8):
+    """24-bit BMP; pixels(x, y) -> (r, g, b)."""
+    import struct
+    stride = (w * 3 + 3) & ~3
+    body = b"".join(b"".join(bytes(pixels(x, y)[::-1]) for x in range(w)).ljust(stride, b"\0") for y in range(h))
+    head = b"BM" + struct.pack("<IHHI", 54 + len(body), 0, 0, 54) + struct.pack("<IiiHHIIiiII", 40, w, h, 1, 24, 0, len(body), 0, 0, 0, 0)
+    with open(path, "wb") as f:
+        f.write(head + body)
+
+
+def test_pictures_decide_what_needs_a_look(tmp_path):
+    black, text = tmp_path / "black", tmp_path / "text"
+    for d in (black, text):
+        d.mkdir()
+    _bmp(str(black / "s1.bmp"), lambda x, y: (0, 0, 0))
+    _bmp(str(text / "s1.bmp"), lambda x, y: [(0, 0, 0), (255, 128, 0), (0, 255, 0), (255, 255, 255)][(x + y) % 4])
+    def run(d):
+        return {"auto": "ok", "human": "", "evidence": "still", "changes": 0, "shots": ["s1"], "shot_dir": str(d)}
+    assert verify._needs_look(run(black)) is True          # nothing was drawn
+    assert verify._needs_look(run(text)) is False          # a warning or title screen is an ordinary start
+
+
+def test_missing_rom_is_not_a_failure_of_the_core(isolated, monkeypatch):
+    monkeypatch.setattr(l3, "run_core", lambda core, path, **kw: {
+        "result": "fails", "fail_stage": "load", "evidence": "black", "frames": 420,
+        "reason": "[FBNeo] ROM at index 165 with name sm1.sm1 and CRC 0x94416d67 is required"})
+    v = verify.Verifier()
+    v.root = str(isolated)
+    p = str(isolated / "bjourney.zip")
+    v.rows[p] = verify._row_from_answer(str(isolated), answer(p))
+    assert v.run([p])
+    wait(v)
+    run = v.rows[p]["runs"]["fbneo"]
+    assert run["auto"] == "none" and run["fail_stage"] == "missing_rom" and v.rows[p]["verdict"] == ""
+    assert v.export(str(isolated / "out"))["runs"] == 0      # nothing about the core to hand on
+
+
 def test_resolution_order_l3_and_dependencies():
     a = answer("r/mslug.zip")
     a["resolution"] = {"confidence": "high", "options": [
