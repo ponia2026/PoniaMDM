@@ -38,6 +38,24 @@ def parse(text: str):
     return sections
 
 
+def head_comments(text: str):
+    """The comment lines at the very top of a file (header and generator line), as they are."""
+    out = []
+    for raw in text.lstrip("\ufeff").splitlines():
+        if not raw.startswith("#"):
+            break
+        out.append(raw.rstrip())
+    return out
+
+
+def generator(text: str):
+    """The `# generator: <app> <version> [<mode>]` line's value, or None when the file has none."""
+    for line in head_comments(text):
+        if line.startswith("# generator:"):
+            return line[len("# generator:"):].strip()
+    return None
+
+
 def dump(sections, header=None) -> str:
     """Serialize sections back to text with CRLF line endings."""
     out = [header, ""] if header else []

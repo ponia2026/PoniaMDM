@@ -9,6 +9,13 @@ import datetime
 import re
 
 HEADER = "# Ponia metadata (Pegasus-compatible superset), one file per platform folder"
+GENERATOR_APP = "PoniaMDM"
+
+
+def header(mode):
+    """The two comment lines every file this tool writes starts with (PoniaIdent METADATA.md section 1)."""
+    from . import __version__
+    return HEADER + "\r\n# generator: %s %s %s" % (GENERATOR_APP, __version__, mode)
 
 _DATE8 = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
 _DATE = re.compile(r"^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$")
@@ -17,7 +24,9 @@ _PCT = re.compile(r"^\d{1,3}%$")
 _FLOAT = re.compile(r"^(?:0?\.\d+|1(?:\.0+)?|0)$")
 _INT = re.compile(r"^\d{1,3}$")
 
-DROP_KEYS = {"launch"}          # Ponia picks the player from the platform, not from launch:
+# launch itself is dropped (the player is chosen from the platform); the core it names is read by
+# PoniaIdent (`declare`) and kept as x-core / x-core-default (PoniaIdent METADATA.md section 3).
+DROP_KEYS = {"launch", "command"}   # Ponia picks the player from the platform (command = launch):
 EMPTY_VALUES = {"n/a", "na", "none", "unknown"}
 
 
@@ -58,6 +67,8 @@ def convert_pairs(pairs, warn):
             continue
         if v.strip().lower() in EMPTY_VALUES:
             continue
+        if not v.strip() and k not in ("collection", "game"):   # a key with nothing behind it
+            continue
         if k in ("release", "releasedate"):
             n = norm_date(v)
             if n is None:
@@ -87,3 +98,51 @@ def convert_pairs(pairs, warn):
 
 def convert_sections(sections, warn=lambda *a: None):
     return [(kind, convert_pairs(pairs, warn)) for kind, pairs in sections]
+
+
+def _set(pairs, key, value):
+    for i, (k, _v) in enumerate(pairs):
+        if k == key:
+            pairs[i] = (key, value)
+            return
+    pairs.append((key, value))
+
+
+def arcade_family_of(launch):
+    """"FBNeo" or "MAME" when a launch command runs a core of that family, else ""."""
+    low = (launch or "").lower()
+    if "fbneo" in low or "fbalpha" in low or "fba_libretro" in low:
+        return "FBNeo"
+    if "mame" in low:
+        return "MAME"
+    return ""
+
+
+def merge_arcade_collections(sections, folder_name):
+    """A pack that splits its arcade games by genre ("<genre> arcade") or whose folder is named after
+    an engine ("FBNEO ACT", "FBNEO STG V", "MAME FTG hack") belongs to that engine's collection of the
+    Ponia folder scheme: "Arcade - FBNeo" / "Arcade - MAME" (" hack" for a modified-games folder), with
+    the matching shortname and sort-by. The genre stays in each game's `genre`. The engine is read from
+    the collection's `launch` (call this before convert_sections drops it) or, when that names none,
+    from the folder's name prefix."""
+    folder = folder_name.lower()
+    for kind, pairs in sections:
+        if kind != "collection":
+            continue
+        d = dict(pairs)
+        name = d.get("collection", "")
+        family = arcade_family_of(d.get("launch", ""))
+        by_prefix = next((f for f in ("FBNeo", "MAME") if folder.startswith(f.lower())), "")
+        family = family or by_prefix
+        if not family or not name or name.startswith("Arcade - "):
+            continue
+        genre_split = name.endswith("街机") or name.endswith("街機") or name.lower().endswith("arcade")
+        if not genre_split and not folder.startswith(family.lower()):
+            continue
+        hack = "hack" in folder or "hack" in name.lower()
+        target = family + (" hack" if hack else "")
+        sort = (11 if hack else 10) if family == "MAME" else (13 if hack else 12)
+        _set(pairs, "collection", "Arcade - " + target)
+        _set(pairs, "shortname", target)
+        _set(pairs, "sort-by", "%03d" % sort)
+    return sections

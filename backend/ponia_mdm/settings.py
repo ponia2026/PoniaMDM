@@ -9,21 +9,38 @@ Delete the file to reset everything.
 import json
 import os
 import sys
+import threading
 
 NAME = "PoniaMDM.settings.json"
 # theme / lang / tab follow the user automatically. `slots` holds, per source
 # (pegasus / emuelec / folder), the latest data folder and options; it is also what
 # File > Save file / Open file exchange.
-DEFAULTS = {"theme": "system", "lang": "", "tab": "pegasus", "slots": {}}      # lang "" = follow the OS
+DEFAULTS = {"theme": "system", "lang": "", "tab": "pegasus", "slots": {},     # lang "" = follow the OS
+            # verify: arcade check page (folder, which layers, how many cores per game)
+            "verify": {"path": "", "l2": True, "l3": True, "cores": "first"}}
+
+
+_DIR = None
+_DIR_LOCK = threading.Lock()
 
 
 def _dir():
+    # Decided once per run: probing on every call lets two threads race over the probe file, and a
+    # lost race would move the settings to the other folder for the rest of the run.
+    global _DIR
+    with _DIR_LOCK:
+        if _DIR is None:
+            _DIR = _pick_dir()
+        return _DIR
+
+
+def _pick_dir():
     if getattr(sys, "frozen", False):
         base = getattr(sys, "_MEIPASS", None) or os.path.join(os.path.dirname(sys.executable), "_internal")
     else:
         base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     try:
-        probe = os.path.join(base, ".w")
+        probe = os.path.join(base, ".w%d" % os.getpid())
         with open(probe, "w"):
             pass
         os.remove(probe)
@@ -52,11 +69,17 @@ def load():
     return {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS}}
 
 
+_SAVE_LOCK = threading.Lock()
+
+
 def save(data):
-    merged = {**load(), **{k: v for k, v in data.items() if k in DEFAULTS}}
-    try:
-        with open(path(), "w", encoding="utf-8") as f:
-            json.dump(merged, f, ensure_ascii=False, indent=1)
-    except OSError:
-        pass
-    return merged
+    with _SAVE_LOCK:
+        merged = {**load(), **{k: v for k, v in data.items() if k in DEFAULTS}}
+        tmp = path() + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(merged, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, path())
+        except OSError:
+            pass
+        return merged

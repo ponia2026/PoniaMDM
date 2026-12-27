@@ -28,11 +28,27 @@ mentioned or produced by the tool belong to their respective owners.
 |---|---|
 | Python (CPython) | PSF License |
 | Vue.js | MIT |
-| FastAPI, Starlette, Pydantic | MIT |
-| Uvicorn | BSD-3-Clause |
-| pywebview | BSD-3-Clause |
+| FastAPI, Starlette, Pydantic, AnyIO, h11, idna, annotated-types, typing-extensions | MIT / BSD-3-Clause / PSF |
+| Uvicorn, httptools, Click | BSD-3-Clause |
+| pywebview, proxy_tools, bottle | BSD-3-Clause / MIT |
+| pythonnet, clr_loader, cffi, pycparser | MIT / BSD-3-Clause |
 | opencc-python-reimplemented and the OpenCC dictionaries | Apache-2.0 |
-| py7zr (and its compression back-ends) | LGPL-2.1-or-later (and component licenses) |
+| py7zr, pybcj, pyppmd, inflate64, multivolumefile | LGPL-2.1-or-later |
+| pyzstd, Brotli, pycryptodomex, psutil, texttable | BSD-3-Clause / MIT / BSD-2-Clause / public domain |
+| watchfiles, websockets, PyYAML, setuptools, tzdata | MIT / BSD-3-Clause / MIT / MIT / Apache-2.0 |
 | PyInstaller bootloader | GPL-2.0-or-later with the bootloader exception |
 
 Each component keeps its own license; their license texts are available from the upstream projects.
+
+## Arcade check components (in `_internal`)
+
+| Folder | What | License |
+|---|---|---|
+| `poniaident/` | PoniaIdent 1.0.0-rc9, unmodified release build. Source: https://github.com/ponia2026/PoniaIdent/tree/v1.0.0-rc9 | AGPL-3.0-or-later (`poniaident/LICENSE`, `poniaident/LICENSING.md`) |
+| `poniaident/dat/` | data pack built from the FBNeo, MAME 2003-Plus, MAME 2010 and MAME 0.289 lists, plus PoniaIdent's L1 index and published real-run results (`l3_results.tsv`, AGPL-3.0-or-later like PoniaIdent) | see `poniaident/dat/licenses/PACK-LICENSE.md` and `ATTRIBUTION.md`; non-commercial as a whole |
+| `cores/` | libretro cores fbneo, mame2003_plus, mamearcade (libretro buildbot binaries) | see `cores/CORES.txt`: FBNeo license and MAME 0.78 license (non-commercial), GPL-2.0-or-later |
+| `runner/` | ponia-l3run, built from `runner/` in this repository; `runner/libretro.h` is MIT (The RetroArch team) | GPL-3.0-or-later |
+
+PoniaMDM is distributed free of charge. Because of the FBNeo and MAME 2003-Plus / 2010 terms, this package as a whole
+must not be sold or bundled into a paid product. No ROM is included; the tool only reads the user's own files.
+MAME, FinalBurn Neo, libretro and Neo Geo are names of their owners, used only to describe compatibility.

@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Equuleus Works
+"""L3 real runs on this computer: run one game on one core in its own process and read the verdict.
+
+Results stay on this computer. They decide what "Write to metadata" writes, and they can be exported
+as a CSV in the format PoniaIdent's `tools/l3_add_runs.py` reads, so a batch of runs made here can be
+added to PoniaIdent's published results by its maintainers.
+"""
+import csv
+import json
+import os
+import subprocess
+import sys
+
+from . import settings
+
+SNAPSHOTS = ("s1", "s5", "last")   # pictures the runner saves: 1 s, 5 s, last frame
+RUN_FRAMES = 600              # frames per run (PoniaIdent METADATA.md section 5: a fixed number, 30 or more)
+WALL_TIMEOUT = 60             # wall-clock seconds before a run is given up (no result is written)
+FAIL_STAGES = ("load", "core_init", "driver", "video", "timeout")
+# PoniaIdent's name for the build the runs are made on; it is the `--target` of l3_add_runs.py.
+TARGET = "windows-x64" if sys.platform == "win32" else "linux-x86_64"
+
+# Core id -> library file name in the cores folder.
+CORES = {
+    "fbneo": "fbneo_libretro",
+    "mame2003_plus": "mame2003_plus_libretro",
+    "mame2010": "mame2010_libretro",
+    "mamearcade": "mamearcade_libretro",
+}
+
+
+def _base():
+    if getattr(sys, "frozen", False):
+        return getattr(sys, "_MEIPASS", None) or os.path.join(os.path.dirname(sys.executable), "_internal")
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+def cores_dir():
+    return os.environ.get("PONIA_CORES_DIR") or os.path.join(_base(), "cores")
+
+
+def core_path(core):
+    ext = ".dll" if sys.platform == "win32" else ".so"
+    return os.path.join(cores_dir(), CORES[core] + ext) if core in CORES else ""
+
+
+def work_dir():
+    path = os.environ.get("PONIA_L3_WORK") or os.path.join(settings.folder(), "l3work")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def runner_path():
+    env = os.environ.get("PONIA_L3RUN_EXE")
+    if env:
+        return env
+    return os.path.join(_base(), "runner", "ponia-l3run.exe" if sys.platform == "win32" else "ponia-l3run")
+
+
+def run_core(core, game_path, system_dir=None, frames=RUN_FRAMES, timeout=WALL_TIMEOUT, snapshot_dir=None):
+    """Runs one game on one core in its own process (no fallback to another core). Returns the runner's
+    verdict as a dict: result "ok" | "fails" | "none" (no run: nothing is written), fail_stage, reason,
+    frames, evidence, core_build. PoniaIdent METADATA.md section 5:
+      * the runner says ok / fails / none itself;
+      * a core that stops (crash, exit) after it began loading the game is a refusal: fails;
+      * a hang that has to be killed, or a core that could not be loaded at all: none.
+    A core this program does not have gives missing_core."""
+    lib = core_path(core)
+    if not os.path.isfile(lib):
+        return {"result": "none", "fail_stage": "core_init", "missing_core": True}
+    # Cores write folders and default ini files into the working directory and the system folder:
+    # both live in a work folder of this app, never next to the user's games or the program.
+    work = work_dir()
+    system_dir = system_dir or os.path.join(work, "system")
+    os.makedirs(system_dir, exist_ok=True)
+    cmd = [runner_path(), lib, game_path, "--frames", str(frames),
+           "--system-dir", system_dir, "--save-dir", system_dir]
+    if snapshot_dir:
+        os.makedirs(snapshot_dir, exist_ok=True)
+        for name in SNAPSHOTS:
+            try:
+                os.remove(os.path.join(snapshot_dir, name + ".bmp"))
+            except OSError:
+                pass
+        cmd += ["--snapshot", snapshot_dir]
+    kw = {"stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL, "cwd": work}
+    if sys.platform == "win32":
+        kw["creationflags"] = 0x08000000
+    last_stage, verdict = "core_init", None
+    try:
+        proc = subprocess.run(cmd, timeout=timeout, **kw)
+        lines = proc.stdout.decode("utf-8", errors="replace").splitlines()
+        timed_out = False
+    except subprocess.TimeoutExpired as exc:
+        lines = (exc.stdout or b"").decode("utf-8", errors="replace").splitlines()
+        timed_out = True
+    for line in lines:
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if "stage" in obj:
+            last_stage = obj["stage"]
+        elif "result" in obj:
+            verdict = obj
+    if verdict is None:
+        if timed_out:
+            return {"result": "none", "fail_stage": "timeout"}
+        if last_stage == "core_init":              # the core library itself did not get going
+            return {"result": "none", "fail_stage": "core_init"}
+        return {"result": "fails", "fail_stage": last_stage}   # stopped before the frames were done
+    verdict["result"] = verdict.get("result") if verdict.get("result") in ("ok", "fails", "none") else "none"
+    return verdict
+
+
+def write_runs_csv(path, runs):
+    """runs: [(archive path, core, "ok" | "fails", core_build)] -> the runs.csv of l3_add_runs.py."""
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["file", "core", "result", "core_build"])
+        for file, core, result, build in runs:
+            w.writerow([file, core, "ok" if result == "ok" else "fails", build or ""])

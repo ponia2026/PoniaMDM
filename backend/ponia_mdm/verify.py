@@ -1,0 +1,356 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Equuleus Works
+"""Arcade check: L2 file check of a folder tree, L3 real runs, and a person's confirmation.
+
+One job runs at a time, on a background thread; the UI polls `state()`. Rows are kept per archive
+path and saved to a small cache file per root, so reopening the page shows the last results.
+
+Row fields (sent to the UI as they are):
+  path, file, folder           where the archive is (folder relative to the root)
+  set, title                   identified set ("" when nothing was identified)
+  files                        complete | missing | needs | unknown | bios
+  missing, needs               rom names missing; parent / bios sets not found next to the archive
+  cores                        cores to try, best first (PoniaIdent's resolution; only cores this program ships)
+  confidence                   how sure that first core is (high | medium | low | none)
+  l3                           {core: {verdict, ok, fails, targets, other_target}} from PoniaIdent's published runs
+  runs                         {core: {auto, human, fail_stage, reason, evidence, first_frame_ms, frames, changes,
+                                       core_build, date, shots}}
+                               auto: "ok" | "fails" | "none" (no run: nothing is written anywhere), as
+                               PoniaIdent METADATA.md section 5 defines them; human: "" | "ok" | "partial" | "fail",
+                               a person's look at the picture
+  verdict                      what the list shows: a person's word when given, else the automatic result
+  review                       a run went to the end but its picture stayed black or still, and nobody looked
+"""
+import hashlib
+import json
+import os
+import threading
+import time
+
+from . import ident, l3, writer
+
+FILES_ORDER = ("complete", "missing", "needs", "unknown", "bios")
+VERDICTS = ("ok", "partial", "fail")
+CACHE_VERSION = 2
+
+
+def _cache_path(root):
+    key = hashlib.sha256(os.path.normcase(os.path.abspath(root)).encode("utf-8")).hexdigest()[:16]
+    return os.path.join(l3.work_dir(), "verify-%s.json" % key)
+
+
+def _row_from_answer(root, a):
+    path = a.get("path", "")
+    cands = a.get("candidates") or []
+    best = cands[0] if cands else {}
+    choice = a.get("core_choice") or {}
+    if not best:
+        files = "unknown"
+    elif best.get("bios"):
+        files = "bios"
+    elif best.get("confidence") == "certain":
+        files = "complete"
+    elif best.get("confidence") == "probable":
+        needs = [n.get("set") for n in best.get("needs") or [] if n.get("set") and n.get("set") != best.get("set")]
+        files = "needs" if needs and not best.get("missing") else "missing"
+    else:
+        files = "unknown"
+    # The core order comes from the resolution (every layer); core_choice is L2 alone.
+    res = a.get("resolution") or {}
+    options = res.get("options") or choice.get("options") or []
+    shipped = [o.get("core") for o in options if os.path.isfile(l3.core_path(o.get("core")))]
+    l3info = {}
+    for o in options:
+        if o.get("core") in shipped and (o.get("l3") or o.get("l3_verdict")):
+            l3info[o["core"]] = {"verdict": o.get("l3") or o.get("l3_verdict"), "ok": o.get("l3_ok", 0),
+                                 "fails": o.get("l3_fails", 0), "targets": o.get("l3_targets") or [],
+                                 "other_target": bool(o.get("l3_other_target"))}
+    # Sets the archive needs that are nowhere near it; "likely" = a bios (games do not start without it).
+    deps = [{"name": d.get("name"), "kind": d.get("kind"), "needed": d.get("needed")}
+            for d in a.get("dependencies") or [] if not d.get("found") and d.get("needed") in ("likely", "maybe")]
+    if files == "complete" and any(d["needed"] == "likely" for d in deps):
+        files = "needs"
+    rel = os.path.relpath(os.path.dirname(path), root) if root else os.path.dirname(path)
+    return {
+        "path": path,
+        "file": os.path.basename(path),
+        "folder": "" if rel == "." else rel,
+        "set": best.get("set", "") if files != "unknown" else "",
+        "title": best.get("title", ""),
+        "files": files,
+        "missing": list(best.get("missing") or [])[:50],
+        "needs": [d["name"] for d in deps if d["needed"] == "likely"]
+                 or [n.get("set") for n in best.get("needs") or [] if n.get("set") and n.get("set") != best.get("set")],
+        "deps": deps,
+        "cores": shipped,
+        "confidence": res.get("confidence", ""),
+        "l3": l3info,
+        "l3_key": ident.l3_key(a),
+        "runs": {},
+        "verdict": "",
+        "review": False,
+    }
+
+
+def _shown(run):
+    """What the list shows for one run: the person's word, else the automatic result."""
+    return run.get("human") or {"ok": "ok", "fails": "fail"}.get(run.get("auto"), "")
+
+
+def _final(row):
+    picks = [_shown(r) for r in (row.get("runs") or {}).values()]
+    for v in VERDICTS:
+        if v in picks:
+            return v
+    return ""
+
+
+def _refresh(row):
+    row["verdict"] = _final(row)
+    row["review"] = any(r.get("auto") == "ok" and not r.get("human") and r.get("evidence") in ("still", "black")
+                        for r in (row.get("runs") or {}).values())
+
+
+class Verifier:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.root = ""
+        self.rows = {}
+        self.job = {"kind": "", "running": False, "done": 0, "total": 0, "current": "", "error": ""}
+        self._cancel = False
+        self._thread = None
+        self._answers = {}            # path -> content key, kept with the runs
+
+    # ---- persistence ----
+    def open(self, root):
+        with self._lock:
+            if self.job["running"]:
+                return
+            self.root = root
+            self.rows, self._answers = {}, {}
+            try:
+                with open(_cache_path(root), encoding="utf-8") as f:
+                    data = json.load(f)
+                if data.get("version") != CACHE_VERSION:      # results of an older rule are not reused
+                    raise ValueError("old cache")
+                self.rows = {r["path"]: r for r in data.get("rows", [])}
+                self._answers = data.get("answers", {})
+            except (OSError, ValueError, KeyError):
+                pass
+
+    def _save(self):
+        try:
+            tmp = _cache_path(self.root) + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"version": CACHE_VERSION, "root": self.root, "rows": list(self.rows.values()), "answers": self._answers},
+                          f, ensure_ascii=False)
+            os.replace(tmp, _cache_path(self.root))
+        except OSError:
+            pass
+
+    # ---- state for the UI ----
+    def state(self, since=0):
+        with self._lock:
+            rows = sorted(self.rows.values(), key=lambda r: (r["folder"].lower(), r["file"].lower()))
+            counts = {k: 0 for k in FILES_ORDER}
+            plays = {"ok": 0, "partial": 0, "fail": 0, "untested": 0, "review": 0}
+            for r in rows:
+                counts[r["files"]] = counts.get(r["files"], 0) + 1
+                plays[r.get("verdict") or "untested"] += 1
+                if r.get("review"):
+                    plays["review"] += 1
+            return {"root": self.root, "job": dict(self.job), "files": counts, "plays": plays,
+                    "ident": ident.available(), "runner": os.path.isfile(l3.runner_path()),
+                    "cores": [c for c in l3.CORES if os.path.isfile(l3.core_path(c))],
+                    "rows": rows}
+
+    # ---- jobs ----
+    def _start(self, kind, total, target):
+        with self._lock:
+            if self.job["running"]:
+                return False
+            self._cancel = False
+            self.job = {"kind": kind, "running": True, "done": 0, "total": total, "current": "", "error": "",
+                        "started": time.time()}
+        self._thread = threading.Thread(target=self._wrap, args=(target,), daemon=True)
+        self._thread.start()
+        return True
+
+    def _wrap(self, target):
+        try:
+            target()
+        except Exception as e:                      # shown in the status card, never a dialog
+            self.job["error"] = str(e)
+        finally:
+            with self._lock:
+                self.job["running"] = False
+                self._save()
+
+    def cancel(self):
+        self._cancel = True
+
+    def scan(self, root, system=None):
+        self.open(root)
+
+        def work():
+            found = {}
+
+            def line(o):
+                if o.get("type") == "archive":
+                    row = _row_from_answer(root, o)
+                    old = self.rows.get(row["path"])
+                    if old and old.get("l3_key") == row["l3_key"]:
+                        row["runs"] = old.get("runs", {})
+                        _refresh(row)
+                    with self._lock:
+                        self.rows[row["path"]] = row
+                        self._answers[row["path"]] = {"l3_key": o.get("l3_key")}
+                        self.job["done"] += 1
+                        self.job["current"] = row["file"]
+                    found[row["path"]] = True
+            ident.scan(root, line, recursive=True, system=system, cancel=lambda: self._cancel,
+                       pegasus_root=ident.pegasus_root_of(root))
+            if not self._cancel:
+                with self._lock:            # archives that are gone from disk leave the list
+                    for p in [p for p in self.rows if p not in found]:
+                        self.rows.pop(p, None)
+                        self._answers.pop(p, None)
+        return self._start("scan", 0, work)
+
+    def run(self, paths, all_cores=False):
+        todo = []
+        for p in paths:
+            row = self.rows.get(p)
+            if not row or not row["cores"] or row["files"] == "bios":
+                continue
+            for core in (row["cores"] if all_cores else row["cores"][:1]):
+                todo.append((p, core))
+
+        def work():
+            for p, core in todo:
+                if self._cancel:
+                    break
+                row = self.rows[p]
+                self.job["current"] = "%s · %s" % (row["file"], core)
+                shots = os.path.join(l3.work_dir(), "shots",
+                                     hashlib.sha256((p + "\0" + core).encode("utf-8")).hexdigest()[:16])
+                verdict = l3.run_core(core, p, snapshot_dir=shots)
+                if verdict.get("missing_core"):
+                    continue
+                auto, why = verdict.get("result", "none"), verdict.get("fail_stage") or ""
+                if auto == "fails" and row.get("deps"):
+                    # Dependencies (a bios or a parent) that are nowhere near the archive were not part of
+                    # the setup: such a failure is not a result about the core (METADATA.md section 5).
+                    auto, why = "none", "deps"
+                run = {"auto": auto, "human": "", "reason": (verdict.get("reason") or "")[:200],
+                       "evidence": verdict.get("evidence") or "", "fail_stage": why,
+                       "first_frame_ms": verdict.get("first_frame_ms", -1),
+                       "frames": verdict.get("frames", 0), "changes": verdict.get("changes", 0),
+                       "core_build": (verdict.get("core_build") or "")[:64],
+                       "date": time.strftime("%Y-%m-%d"),
+                       "shots": [n for n in l3.SNAPSHOTS if os.path.isfile(os.path.join(shots, n + ".bmp"))],
+                       "shot_dir": shots}
+                with self._lock:
+                    row["runs"][core] = run
+                    _refresh(row)
+                    self.job["done"] += 1
+        return self._start("run", len(todo), work)
+
+    def confirm(self, path, core, verdict):
+        """A person's look at one run ("ok" plays, "partial" stuck on a start screen, "fail" does not play,
+        "" to clear). It decides what the list shows; "ok" is also what write-back turns into `x-core`.
+        The run itself (`auto`) stays as the core did it."""
+        if verdict not in VERDICTS and verdict != "":
+            raise ValueError("bad verdict")
+        with self._lock:
+            row = self.rows.get(path)
+            run = row and row["runs"].get(core)
+            if not run:
+                return None
+            run["human"] = verdict
+            _refresh(row)
+            self._save()
+            return row
+
+    def _metadata_of(self, path):
+        """Folder of the nearest metadata.ponia.txt between an archive and the root, or None."""
+        root = os.path.abspath(self.root)
+        d = os.path.dirname(os.path.abspath(path))
+        while True:
+            if os.path.isfile(os.path.join(d, "metadata.ponia.txt")):
+                return d
+            if d == root or os.path.dirname(d) == d or not d.startswith(root):
+                return None
+            d = os.path.dirname(d)
+
+    def writeback(self):
+        """Writes what happened here into the metadata.ponia.txt of each game's folder:
+          * every run the core made (auto ok / fails; "none" is not a run) as a line of `x-core-tested`:
+            `<core> <target> ok|fails <date>`; one line per core and build, the latest, other lines stay
+            (PoniaIdent METADATA.md sections 3 and 5);
+          * the core a person confirmed plays ("ok") as `x-core` (section 3: a person's confirmation).
+        Returns counts for the status card."""
+        by_meta, no_meta = {}, 0
+        with self._lock:
+            rows = list(self.rows.values())
+        for r in rows:
+            runs = r.get("runs") or {}
+            tested = [(c, l3.TARGET, x["auto"], x.get("date") or time.strftime("%Y-%m-%d"))
+                      for c, x in runs.items() if x.get("auto") in ("ok", "fails")]
+            chosen = next((c for c in r["cores"] if (runs.get(c) or {}).get("human") == "ok"), "")
+            if not tested and not chosen:
+                continue
+            meta = self._metadata_of(r["path"])
+            if not meta:
+                no_meta += 1
+                continue
+            rel = os.path.relpath(os.path.abspath(r["path"]), meta).replace(os.sep, "/")
+            by_meta.setdefault(meta, {})[rel] = (tested, chosen)
+        written = 0
+        for meta, games in by_meta.items():
+            written += writer.set_runs(os.path.join(meta, "metadata.ponia.txt"), games) or 0
+        return {"written": written, "no_meta": no_meta, "files": len(by_meta)}
+
+    def export(self, out_dir):
+        """Writes the runs made here as a batch PoniaIdent's tools/l3_add_runs.py reads: runs.csv
+        (file, core, result, core_build) and scan.json (`poniaident scan --json` of the same archives, for
+        their content keys). Only runs the core made are written (ok / fails, METADATA.md section 5);
+        a person's look at the picture is not a run. Returns {"folder", "runs", "skipped"}."""
+        with self._lock:
+            rows = [r for r in self.rows.values() if r.get("runs")]
+            root = self.root
+        runs, skipped = [], 0
+        for r in rows:
+            for core, x in r["runs"].items():
+                if x.get("auto") not in ("ok", "fails") or not r.get("l3_key"):
+                    skipped += 1                # no run, or nothing identified (a bios): not recorded upstream
+                    continue
+                runs.append((r["path"], core, x["auto"], x.get("core_build", "")))
+        if not runs:
+            return {"folder": "", "runs": 0, "skipped": skipped}
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        folder = os.path.join(out_dir, "l3-runs-" + stamp)
+        os.makedirs(folder, exist_ok=True)
+        l3.write_runs_csv(os.path.join(folder, "runs.csv"), runs)
+        ident.scan_json(root, os.path.join(folder, "scan.json"))
+        with open(os.path.join(folder, "README.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("Real runs made with PoniaMDM on %s.\n\n"
+                    "Add them to PoniaIdent with:\n"
+                    "  python prototype/tools/l3_add_runs.py dat/l3/l3_results.tsv scan.json runs.csv "
+                    "--source <batch name> --target %s\n" % (l3.TARGET, l3.TARGET))
+        return {"folder": folder, "runs": len(runs), "skipped": skipped}
+
+    def shot(self, path, core, name):
+        """File of one snapshot, or None. Only names the runner writes, only from this work folder."""
+        row = self.rows.get(path)
+        run = row and row["runs"].get(core)
+        if not run or name not in l3.SNAPSHOTS:
+            return None
+        f = os.path.join(run.get("shot_dir", ""), name + ".bmp")
+        work = os.path.abspath(l3.work_dir())
+        if not os.path.abspath(f).startswith(work + os.sep) or not os.path.isfile(f):
+            return None
+        return f
+
+
+VERIFIER = Verifier()

@@ -5,11 +5,13 @@ import os
 import sys
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, ops, platforms as P, settings
+from . import __version__, ident, ops, platforms as P, settings
 from .inplace import MdmError
+from .verify import VERIFIER
 
 app = FastAPI(title="PoniaMDM")
 
@@ -53,7 +55,7 @@ def about():
         release = buildinfo.RELEASE
     except ImportError:
         release = ""
-    return {"version": __version__, "release": release}
+    return {"version": __version__, "release": release, "ident": ident.version(), "pack": ident.pack_date()}
 
 
 @app.post("/api/status")
@@ -78,6 +80,101 @@ def delete(req: PathReq):
         return {"removed": ops.delete(req.source, req.path)}
     except MdmError as e:
         raise _fail(e)
+
+
+# ---- arcade check (L2 files, L3 real runs, a person's confirmation) ----
+
+class VerifyPath(BaseModel):
+    path: str
+    system: str = ""
+
+
+class VerifyRun(BaseModel):
+    paths: list
+    all_cores: bool = False
+
+
+class VerifyConfirm(BaseModel):
+    path: str
+    core: str
+    verdict: str
+
+
+@app.post("/api/verify/open")
+def verify_open(req: VerifyPath):
+    VERIFIER.open(req.path)
+    return VERIFIER.state()
+
+
+@app.get("/api/verify/state")
+def verify_state():
+    return VERIFIER.state()
+
+
+@app.post("/api/verify/scan")
+def verify_scan(req: VerifyPath):
+    if not os.path.isdir(req.path):
+        raise HTTPException(400, "err.folder_missing|" + req.path)
+    if not ident.available():
+        raise HTTPException(400, "err.no_ident|")
+    return {"started": VERIFIER.scan(req.path, req.system or None)}
+
+
+@app.post("/api/verify/run")
+def verify_run(req: VerifyRun):
+    return {"started": VERIFIER.run([str(p) for p in req.paths], req.all_cores)}
+
+
+@app.post("/api/verify/cancel")
+def verify_cancel():
+    VERIFIER.cancel()
+    return {"ok": True}
+
+
+@app.post("/api/verify/confirm")
+def verify_confirm(req: VerifyConfirm):
+    try:
+        row = VERIFIER.confirm(req.path, req.core, req.verdict)
+    except ValueError:
+        raise HTTPException(400, "err.bad_verdict|" + req.verdict)
+    if row is None:
+        raise HTTPException(404, "err.no_run|")
+    return row
+
+
+@app.post("/api/verify/writeback")
+def verify_writeback():
+    return VERIFIER.writeback()
+
+
+@app.get("/api/verify/shot")
+def verify_shot(path: str, core: str, name: str):
+    f = VERIFIER.shot(path, core, name)
+    if not f:
+        raise HTTPException(404, "err.no_shot|")
+    return FileResponse(f, media_type="image/bmp", headers={"Cache-Control": "no-store"})
+
+
+# ---- exporting real runs (for PoniaIdent's l3_add_runs.py) ----
+
+@app.post("/api/verify/export")
+def verify_export():
+    try:
+        return VERIFIER.export(os.path.join(settings.folder(), "l3-export"))
+    except ident.IdentError as e:
+        raise HTTPException(400, "err.raw|" + str(e))
+
+
+@app.post("/api/open_folder")
+def open_folder(req: VerifyPath):
+    """Shows a folder this program wrote in Explorer (only folders inside its own data folder)."""
+    base = os.path.abspath(settings.folder())
+    f = os.path.abspath(req.path)
+    if not f.startswith(base + os.sep) or not os.path.isdir(f):
+        raise HTTPException(400, "err.folder_missing|" + req.path)
+    if sys.platform == "win32":
+        os.startfile(f)
+    return {"ok": True}
 
 
 def _dist_dir():

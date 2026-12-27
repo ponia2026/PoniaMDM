@@ -73,7 +73,7 @@ def convert(source, path, trad=False, engine="MAME", overrides=None):
     fixed = _apply_overrides(entries, overrides or {}, os.path.abspath(path))
     review = [x for x in review
               if not (x.get("kind") in ("UNSORTED", "GUESS", "CONFLICT") and x.get("path") in fixed)]
-    rep = write_inplace(entries, trad)
+    rep = write_inplace(entries, trad, mode="emuelec-import" if source == "emuelec" else "folder-scan")
     notes = review + rep["warnings"]
     items = [{"src": e.src, "file": e.file, "title": e.title, "platform": e.platform, "hack": e.hack,
               "conf": e.conf, "reason": e.reason, "notes": e.notes}
