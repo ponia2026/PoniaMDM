@@ -92,6 +92,7 @@ class VerifyPath(BaseModel):
 class VerifyRun(BaseModel):
     paths: list
     all_cores: bool = False
+    bios_dir: str = ""
 
 
 class VerifyConfirm(BaseModel):
@@ -122,7 +123,7 @@ def verify_scan(req: VerifyPath):
 
 @app.post("/api/verify/run")
 def verify_run(req: VerifyRun):
-    return {"started": VERIFIER.run([str(p) for p in req.paths], req.all_cores)}
+    return {"started": VERIFIER.run([str(p) for p in req.paths], req.all_cores, req.bios_dir)}
 
 
 @app.post("/api/verify/cancel")

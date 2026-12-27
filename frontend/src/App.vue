@@ -23,7 +23,7 @@ const slots = ref({
   folder: { path: '', trad: false, engine: 'MAME', overrides: {} },
 })
 const stat = ref({ pegasus: { state: 'unset' }, emuelec: { state: 'unset' }, folder: { state: 'unset' }, arcade: { state: 'unset' } })
-const verifyCfg = ref({ path: '', l2: true, l3: true, cores: 'first', system: '' })
+const verifyCfg = ref({ path: '', l2: true, l3: true, cores: 'first', system: '', bios: '' })
 const autostart = ref(false)
 // From a conversion page to the arcade check of the same folder, started right away.
 function goVerify() { verifyCfg.value.path = slot.value.path; autostart.value = true; openArcade() }

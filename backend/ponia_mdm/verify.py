@@ -26,12 +26,20 @@ import json
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from . import ident, l3, writer
 
 FILES_ORDER = ("complete", "missing", "needs", "unknown", "bios")
 VERDICTS = ("ok", "partial", "fail")
 CACHE_VERSION = 2
+PARALLEL_RUNS = 3             # games run at the same time (each in its own process)
+
+
+def _in_bios_dir(bios_dir, name):
+    if not bios_dir or not name:
+        return False
+    return any(os.path.isfile(os.path.join(bios_dir, name + ext)) for ext in ("", ".zip"))
 
 
 def _cache_path(root):
@@ -217,7 +225,7 @@ class Verifier:
                         self._answers.pop(p, None)
         return self._start("scan", 0, work)
 
-    def run(self, paths, all_cores=False):
+    def run(self, paths, all_cores=False, bios_dir=""):
         todo = []
         for p in paths:
             row = self.rows.get(p)
@@ -226,19 +234,20 @@ class Verifier:
             for core in (row["cores"] if all_cores else row["cores"][:1]):
                 todo.append((p, core))
 
-        def work():
-            for p, core in todo:
-                if self._cancel:
-                    break
-                row = self.rows[p]
+        def one(p, core):
+            if self._cancel:
+                return
+            row = self.rows[p]
+            with self._lock:
                 self.job["current"] = "%s · %s" % (row["file"], core)
+            if True:
                 shots = os.path.join(l3.work_dir(), "shots",
                                      hashlib.sha256((p + "\0" + core).encode("utf-8")).hexdigest()[:16])
                 verdict = l3.run_core(core, p, snapshot_dir=shots)
                 if verdict.get("missing_core"):
-                    continue
+                    return
                 auto, why = verdict.get("result", "none"), verdict.get("fail_stage") or ""
-                if auto == "fails" and row.get("deps"):
+                if auto == "fails" and any(not _in_bios_dir(bios_dir, d.get("name")) for d in row.get("deps") or []):
                     # Dependencies (a bios or a parent) that are nowhere near the archive were not part of
                     # the setup: such a failure is not a result about the core (METADATA.md section 5).
                     auto, why = "none", "deps"
@@ -254,6 +263,12 @@ class Verifier:
                     row["runs"][core] = run
                     _refresh(row)
                     self.job["done"] += 1
+
+        def work():
+            l3.sync_bios(bios_dir)
+            with ThreadPoolExecutor(max_workers=PARALLEL_RUNS) as pool:
+                for f in [pool.submit(one, p, core) for p, core in todo]:
+                    f.result()
         return self._start("run", len(todo), work)
 
     def confirm(self, path, core, verdict):

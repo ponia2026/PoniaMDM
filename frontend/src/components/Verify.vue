@@ -26,6 +26,7 @@ const api = async (url, body) => {
 const errText = e => { const [k, ...a] = String(e.message).split('|'); return k.startsWith('err.') ? t(k, { arg: a.join('|') }) : e.message }
 const native = () => window.pywebview && window.pywebview.api
 async function browse() { const p = await window.pywebview.api.pick_folder(); if (p) props.cfg.path = p }
+async function browseBios() { const p = await window.pywebview.api.pick_folder(); if (p) props.cfg.bios = p }
 
 // ---- state polling while a job runs
 async function load() {
@@ -59,7 +60,7 @@ async function runDefault() {
 }
 async function runPaths(paths) {
   err.value = ''
-  try { await api('/api/verify/run', { paths, all_cores: props.cfg.cores === 'all' }); load() }
+  try { await api('/api/verify/run', { paths, all_cores: props.cfg.cores === 'all', bios_dir: props.cfg.bios || '' }); load() }
   catch (e) { err.value = errText(e) }
 }
 const runChosen = () => runPaths([...chosen.value])
@@ -194,9 +195,15 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
       <label :title="t('opt.engine_tip')">{{ t('v.system') }} <select v-model="cfg.system"><option value="">{{ t('v.system_auto') }}</option><option value="mame">MAME</option><option value="fbneo">FBNeo</option></select></label>
     </div>
     <div class="row">
+      <label class="grow bios" :title="t('v.bios_tip')">{{ t('v.bios') }}
+        <input class="grow" v-model="cfg.bios" :placeholder="t('v.bios_ph')" />
+      </label>
+      <button v-if="native()" @click="browseBios">{{ t('src.browse') }}</button>
+    </div>
+    <div class="row">
       <button class="primary" :disabled="!cfg.path || st.job.running || (!cfg.l2 && !cfg.l3)" @click="start">{{ t('v.start') }}</button>
       <button :disabled="!chosen.size || st.job.running || !st.runner" @click="runChosen">{{ t('v.run_chosen', { n: chosen.size }) }}</button>
-      <button v-if="st.job.running" @click="cancel">{{ t('v.cancel') }}</button>
+      <button v-if="st.job.running" class="stop" @click="cancel">{{ t('v.cancel') }}</button>
       <button :disabled="st.job.running || !st.plays.ok" :title="t('v.writeback_tip')" @click="writeback">{{ t('v.writeback') }}</button>
       <button :disabled="st.job.running || !ranAny" :title="t('v.export_tip')" @click="exportRuns">{{ t('v.export') }}</button>
       <span class="hint" v-if="st.runner && st.cores.length">{{ t('v.cores_have', { list: st.cores.join(', ') }) }}</span>
@@ -232,8 +239,8 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
                 <span @click.stop><input type="checkbox" :checked="chosen.has(it.row.path)" :disabled="!runnable(it.row)" @change="toggle(it.row)" /></span>
                 <span class="file" :title="it.row.path">{{ it.row.file }}<span class="mut" v-if="it.row.set && it.row.set + '.zip' !== it.row.file.toLowerCase()"> · {{ it.row.set }}</span></span>
                 <span :class="filesCls(it.row)">{{ filesText(it.row) }}</span>
-                <span class="mut"><template v-for="(c, ci) in it.row.cores" :key="c"><template v-if="ci"> · </template><span :class="'l3-' + l3mark(it.row, c)" :title="l3text(it.row, c)">{{ c }}<template v-if="l3mark(it.row, c) === 'good'"> ✓</template><template v-else-if="l3mark(it.row, c) === 'bad'"> ✗</template></span></template><template v-if="!it.row.cores.length">—</template></span>
-                <span :class="playCls(it.row)">{{ playText(it.row) }}<span v-if="reviewed(it.row)"> ✓</span></span>
+                <span class="mut" :title="it.row.cores.join(' · ')"><template v-for="(c, ci) in it.row.cores" :key="c"><template v-if="ci"> · </template><span :class="'l3-' + l3mark(it.row, c)" :title="l3text(it.row, c)">{{ c }}<template v-if="l3mark(it.row, c) === 'good'"> ✓</template><template v-else-if="l3mark(it.row, c) === 'bad'"> ✗</template></span></template><template v-if="!it.row.cores.length">—</template></span>
+                <span :class="playCls(it.row)" :title="playText(it.row)">{{ playText(it.row) }}<span v-if="reviewed(it.row)"> ✓</span></span>
               </div>
             </template>
           </div>
@@ -280,11 +287,14 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
 
 <style>
 .vstatus { display:flex; flex-direction:column; min-height:0; flex:1; overflow-y:auto; padding-bottom:2px }
+button.stop { background:var(--err); border-color:var(--err); color:#fff; font-weight:600 }
+button.stop:hover { filter:brightness(1.1) }
 .chips { gap:6px }
+.bios { display:flex; align-items:center; gap:6px }
 .chip { height:24px; border-radius:12px; padding:0 10px; font-size:12px }
 .chip.on { border-color:var(--acc); color:var(--acc); background:var(--sel) }
-.vlist { flex:1 1 140px; min-height:112px; overflow:auto; position:relative }
-.vhead, .vrow { display:grid; grid-template-columns:26px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr); align-items:center; gap:6px; padding:0 8px; height:28px }
+.vlist, .vlist.box.tall { flex:1 0 240px; min-height:240px; overflow-x:hidden; overflow-y:auto; position:relative }
+.vhead, .vrow { display:grid; grid-template-columns:26px minmax(0,1.3fr) minmax(0,0.7fr) minmax(0,1.9fr) minmax(0,1fr); align-items:center; gap:6px; padding:0 8px; height:28px }
 .vhead { position:sticky; top:0; z-index:1; background:var(--card); border-bottom:1px solid var(--line); font-weight:600 }
 .vrow { border-bottom:1px solid var(--line); cursor:pointer }
 .vrow:hover, .vrow.sel { background:var(--sel) }

@@ -15,8 +15,8 @@ import sys
 from . import settings
 
 SNAPSHOTS = ("s1", "s5", "last")   # pictures the runner saves: 1 s, 5 s, last frame
-RUN_FRAMES = 600              # frames per run (PoniaIdent METADATA.md section 5: a fixed number, 30 or more)
-WALL_TIMEOUT = 60             # wall-clock seconds before a run is given up (no result is written)
+RUN_FRAMES = 300             # frames per run (PoniaIdent METADATA.md section 5: a fixed number, 30 or more)
+WALL_TIMEOUT = 30            # wall-clock seconds before a run is given up (no result is written)
 FAIL_STAGES = ("load", "core_init", "driver", "video", "timeout")
 # PoniaIdent's name for the build the runs are made on; it is the `--target` of l3_add_runs.py.
 TARGET = "windows-x64" if sys.platform == "win32" else "linux-x86_64"
@@ -49,6 +49,34 @@ def work_dir():
     path = os.environ.get("PONIA_L3_WORK") or os.path.join(settings.folder(), "l3work")
     os.makedirs(path, exist_ok=True)
     return path
+
+
+def sync_bios(bios_dir):
+    """Makes the files of a user's bios folder visible in the system folder the cores are given:
+    hard links where possible, a copy otherwise. Files already there with the same size are kept."""
+    if not bios_dir or not os.path.isdir(bios_dir):
+        return 0
+    dest = os.path.join(work_dir(), "system")
+    os.makedirs(dest, exist_ok=True)
+    n = 0
+    for name in os.listdir(bios_dir):
+        src, dst = os.path.join(bios_dir, name), os.path.join(dest, name)
+        if not os.path.isfile(src):
+            continue
+        try:
+            if os.path.isfile(dst) and os.path.getsize(dst) == os.path.getsize(src):
+                continue
+            if os.path.lexists(dst):
+                os.remove(dst)
+            try:
+                os.link(src, dst)
+            except OSError:
+                import shutil
+                shutil.copy2(src, dst)
+            n += 1
+        except OSError:
+            continue
+    return n
 
 
 def runner_path():
