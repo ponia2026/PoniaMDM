@@ -108,7 +108,7 @@ export default {
   'v.full_dl': '下载中 {pct}%…',
   'v.fold_show': '展开',
   'v.fold_hide': '收起',
-  'v.breakdown': '共 {total} 个：可实测 {run} 个，其余 {rest} 个认不出或没有可用核心，不会实测。',
+  'v.breakdown': '共 {total} 个：可实测 {run} 个（含内容认不出、只靠文件夹声明核心的），其余 {rest} 个是 BIOS 或没有可用核心，不会实测。',
   'v.bios': 'BIOS 文件夹',
   'v.bios_ph': '（可选）存放 neogeo.zip 等 BIOS 与父集的文件夹',
   'v.bios_tip': '实测时会把这个文件夹里的文件交给核心。BIOS 或父集放在别的文件夹时，请在这里指定，否则会被误判成不能玩。',

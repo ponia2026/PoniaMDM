@@ -358,8 +358,8 @@ class Verifier:
         runs, skipped = [], 0
         for r in rows:
             for core, x in r["runs"].items():
-                if x.get("auto") not in ("ok", "fails") or not r.get("l3_key"):
-                    skipped += 1                # no run, or nothing identified (a bios): not recorded upstream
+                if x.get("auto") not in ("ok", "fails") or not r.get("l3_key") or r.get("files") == "unknown":
+                    skipped += 1                # no run, or nothing identified (a bios, no fingerprint): not recorded upstream
                     continue
                 runs.append((r["path"], core, x["auto"], x.get("core_build", "")))
         if not runs:

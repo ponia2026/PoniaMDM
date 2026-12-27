@@ -121,7 +121,7 @@ export default {
   'v.full_dl': '下載中 {pct}%…',
   'v.fold_show': '展開',
   'v.fold_hide': '收合',
-  'v.breakdown': '共 {total} 個：可實測 {run} 個，其餘 {rest} 個認不出或沒有可用核心，不會實測。',
+  'v.breakdown': '共 {total} 個：可實測 {run} 個（含內容認不出、只靠資料夾宣告核心的），其餘 {rest} 個是 BIOS 或沒有可用核心，不會實測。',
   'v.bios': 'BIOS 資料夾',
   'v.bios_ph': '（選填）放 neogeo.zip 等 BIOS 與父組的資料夾',
   'v.bios_tip': '實測時會把這個資料夾的檔案交給核心。BIOS 或父組放在別的資料夾時，請在這裡指定，否則會被誤判成不能玩。',

@@ -107,7 +107,7 @@ export default {
   'v.full_dl': 'Lade {pct}%…',
   'v.fold_show': 'anzeigen',
   'v.fold_hide': 'ausblenden',
-  'v.breakdown': '{total} Dateien: {run} sind testbar, die übrigen {rest} sind unbekannt oder ohne nutzbaren Core und werden nicht getestet.',
+  'v.breakdown': '{total} Dateien: {run} sind testbar (auch solche mit unbekanntem Inhalt, mit dem vom Ordner vorgegebenen Core); die übrigen {rest} sind BIOS oder ohne nutzbaren Core und werden nicht getestet.',
   'v.bios': 'BIOS-Ordner',
   'v.bios_ph': '(optional) Ordner mit neogeo.zip und weiteren BIOS- oder Parent-Sets',
   'v.bios_tip': 'Die Dateien dieses Ordners werden beim echten Testlauf an den Core übergeben. Liegt ein BIOS oder Parent-Set in einem anderen Ordner, geben Sie ihn hier an.',

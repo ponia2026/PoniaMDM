@@ -107,7 +107,7 @@ export default {
   'v.full_dl': 'Baixando {pct}%…',
   'v.fold_show': 'mostrar',
   'v.fold_hide': 'ocultar',
-  'v.breakdown': '{total} arquivos: {run} podem ser testados; os outros {rest} não são reconhecidos ou não têm núcleo e não são testados.',
+  'v.breakdown': '{total} arquivos: {run} podem ser testados (incluindo os de conteúdo não reconhecido, com o núcleo declarado pela pasta); os outros {rest} são BIOS ou não têm núcleo e não são testados.',
   'v.bios': 'Pasta BIOS',
   'v.bios_ph': '(opcional) pasta com neogeo.zip e outras BIOS ou sets pai',
   'v.bios_tip': 'Os arquivos desta pasta são entregues ao núcleo nos testes reais. Se uma BIOS ou set pai estiver em outra pasta, indique-a aqui.',

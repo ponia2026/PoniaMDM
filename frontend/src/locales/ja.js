@@ -107,7 +107,7 @@ export default {
   'v.full_dl': 'ダウンロード中 {pct}%…',
   'v.fold_show': '開く',
   'v.fold_hide': '閉じる',
-  'v.breakdown': '全 {total} 件：実測できるのは {run} 件、残り {rest} 件は未認識か使えるコアがないため実測しません。',
+  'v.breakdown': '全 {total} 件：実測できるのは {run} 件（内容が未認識でもフォルダ宣言のコアで実測）、残り {rest} 件は BIOS か使えるコアがないため実測しません。',
   'v.bios': 'BIOS フォルダ',
   'v.bios_ph': '（任意）neogeo.zip などの BIOS と親セットのフォルダ',
   'v.bios_tip': '実測時にこのフォルダのファイルをコアに渡します。BIOS や親セットが別のフォルダにある場合はここで指定してください。',

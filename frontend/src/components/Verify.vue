@@ -69,7 +69,7 @@ async function start() {
   } catch (e) { err.value = errText(e) }
 }
 // Default selection for real runs: files that look right, not yet run.
-const runnable = r => r.cores.length && ['complete', 'missing', 'needs'].includes(r.files)
+const runnable = r => r.cores.length && ['complete', 'missing', 'needs', 'unknown'].includes(r.files)
 async function runDefault() {
   const paths = st.value.rows.filter(r => runnable(r) && !r.verdict).map(r => r.path)
   if (paths.length) await runPaths(paths)

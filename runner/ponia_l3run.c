@@ -461,8 +461,13 @@ static int run(int argc, char **argv) {
     /* The frames ran to the end. A core that loaded the game but said files are missing still refused it. */
     if (core_message[0]) finish("fails", "load", fps, info.library_version);
     else finish("ok", NULL, fps, info.library_version);
-    /* The core is not unloaded: some cores crash on shutdown, and the process ends here anyway. */
+    /* The core is not unloaded: some cores crash or hang on shutdown, and the process ends here anyway.
+     * On Windows ExitProcess would still run every loaded library's detach routine, so the process is
+     * terminated directly. */
     fflush(stdout);
+#ifdef _WIN32
+    TerminateProcess(GetCurrentProcess(), 0);
+#endif
     _Exit(0);
 }
 

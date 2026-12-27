@@ -107,7 +107,7 @@ export default {
   'v.full_dl': 'Descargando {pct}%…',
   'v.fold_show': 'mostrar',
   'v.fold_hide': 'ocultar',
-  'v.breakdown': '{total} archivos: {run} se pueden probar; los otros {rest} no se reconocen o no tienen núcleo y no se prueban.',
+  'v.breakdown': '{total} archivos: {run} se pueden probar (incluidos los de contenido no reconocido, con el núcleo que declara la carpeta); los otros {rest} son BIOS o no tienen núcleo y no se prueban.',
   'v.bios': 'Carpeta BIOS',
   'v.bios_ph': '(opcional) carpeta con neogeo.zip y otras BIOS o sets padre',
   'v.bios_tip': 'Los archivos de esta carpeta se entregan al núcleo en las pruebas reales. Si una BIOS o un set padre está en otra carpeta, indícala aquí.',
