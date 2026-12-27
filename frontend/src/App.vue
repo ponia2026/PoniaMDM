@@ -26,7 +26,43 @@ const stat = ref({ pegasus: { state: 'unset' }, emuelec: { state: 'unset' }, fol
 const verifyCfg = ref({ path: '', l2: true, l3: true, cores: 'first', system: '' })
 const autostart = ref(false)
 // From a conversion page to the arcade check of the same folder, started right away.
-function goVerify() { verifyCfg.value.path = slot.value.path; autostart.value = true; tab.value = 'arcade' }
+function goVerify() { verifyCfg.value.path = slot.value.path; autostart.value = true; openArcade() }
+
+// The arcade cores are a separate download: the arcade page stays locked until they are in place.
+const addon = ref({ installed: true, state: 'idle', missing: [], writable: true })   // "installed" until the first answer
+const showAddon = ref(false)
+let wantArcade = false
+let addonTimer = null
+const locked = k => k === 'arcade' && !addon.value.installed
+const busyAddon = computed(() => ['downloading', 'extracting'].includes(addon.value.state))
+async function loadAddon() { try { addon.value = await api('/api/addon/status') } catch (e) { /* keep the last answer */ } }
+function openArcade() {
+  if (addon.value.installed) { tab.value = 'arcade'; return }
+  wantArcade = true
+  showAddon.value = true
+}
+function closeAddon() { showAddon.value = false; wantArcade = false; autostart.value = false }
+function pollAddon() {
+  clearInterval(addonTimer)
+  addonTimer = setInterval(async () => {
+    await loadAddon()
+    if (busyAddon.value) return
+    clearInterval(addonTimer)
+    if (addon.value.installed) {
+      showAddon.value = false
+      if (wantArcade) tab.value = 'arcade'
+      wantArcade = false
+    }
+  }, 500)
+}
+async function startAddon() {
+  try { await api('/api/addon/install', {}) } catch (e) { return }
+  addon.value = { ...addon.value, state: 'downloading', error: '', done: 0, total: 0 }
+  pollAddon()
+}
+function cancelAddon() { api('/api/addon/cancel', {}).catch(() => {}) }
+function openCores() { api('/api/open_folder', { path: addon.value.dir }).catch(() => {}) }
+function openPage() { api('/api/addon/open_page', {}).catch(() => {}) }
 const res = ref({ pegasus: null, emuelec: null, folder: null })   // last result per tab
 const platforms = ref([])
 const theme = ref('system')
@@ -205,10 +241,13 @@ onMounted(async () => {
     setLang(s.lang || detectLang())
     applySlots(s)
   } catch (e) { setLang(detectLang()) }
+  await loadAddon()
+  if (!addon.value.installed && tab.value === 'arcade') tab.value = 'pegasus'
   loaded.value = true
   await refreshAll()
   window.addEventListener('focus', refreshAll)
-  window.addEventListener('keydown', ev => { if (ev.key === 'Escape') showAbout.value = false })
+  window.addEventListener('focus', loadAddon)
+  window.addEventListener('keydown', ev => { if (ev.key === 'Escape') { showAbout.value = false; if (showAddon.value) closeAddon() } })
   setInterval(heartbeat, 4000)
 })
 </script>
@@ -224,7 +263,8 @@ onMounted(async () => {
       </button>
       <div class="gsep"></div>
       <div class="glabel">{{ t('group.verify') }}</div>
-      <button v-for="k in VTABS" :key="k" class="tab" :class="{ on: tab === k }" :title="t('tab.' + k + '_tip')" @click="tab = k">
+      <button v-for="k in VTABS" :key="k" class="tab" :class="{ on: tab === k, locked: locked(k) }"
+              :title="locked(k) ? t('addon.tip') : t('tab.' + k + '_tip')" @click="k === 'arcade' ? openArcade() : (tab = k)">
         <svg class="tic" viewBox="0 0 24 24" aria-hidden="true" v-html="ICONS[k]"></svg>
         <span class="tlabel">{{ t('tab.' + k) }}</span>
         <span class="dot" :class="stat[k].state"></span>
@@ -309,6 +349,34 @@ onMounted(async () => {
     </main>
   </div>
 
+  <div v-if="showAddon" class="modal" @click.self="closeAddon">
+    <div class="dialog" style="width:min(520px, 94vw)">
+      <div class="dtitle"><span>{{ t('addon.title') }}</span><button class="x" @click="closeAddon">×</button></div>
+      <div class="abody">
+        <template v-if="busyAddon">
+          <div>{{ addon.state === 'extracting' ? t('addon.extracting') : t('addon.downloading', { core: addon.core }) }}</div>
+          <progress :value="addon.done" :max="addon.total || 1"></progress>
+          <div class="abtns"><button @click="cancelAddon">{{ t('addon.cancel') }}</button></div>
+        </template>
+        <template v-else>
+          <p>{{ t('addon.body') }}</p>
+          <p class="why">{{ t('addon.license') }}</p>
+          <p v-if="addon.state === 'error'" class="aerr">{{ t('addon.err.' + addon.error) }}</p>
+          <p v-else-if="!addon.writable" class="aerr">{{ t('addon.err.write') }}</p>
+          <p v-if="addon.state === 'error' || !addon.writable" class="why">{{ t('addon.manual_tip') }}<br><span class="file">{{ addon.dir }}</span></p>
+          <div class="abtns">
+            <template v-if="addon.state === 'error' || !addon.writable">
+              <button @click="openPage">{{ t('addon.manual') }}</button>
+              <button @click="openCores">{{ t('addon.open_folder') }}</button>
+            </template>
+            <button @click="closeAddon">{{ t('addon.later') }}</button>
+            <button class="primary" :disabled="!addon.writable" @click="startAddon">{{ t('addon.download') }}</button>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
   <div v-if="showAbout && about" class="modal" @click.self="showAbout = false">
     <div class="dialog" :style="{ width: aboutWidth() }">
       <div class="dtitle"><span>{{ t('about.title') }}</span><button class="x" :aria-label="t('about.close')" @click="showAbout = false">×</button></div>
@@ -343,6 +411,12 @@ input[type=text], input:not([type]), textarea, pre, .file, .why, .line, .note { 
 .tab { display:flex; align-items:center; gap:10px; width:100%; height:auto; min-height:46px; padding:6px 10px; text-align:left; border:0; border-radius:8px; background:none; font-size:14px; line-height:1.25 }
 .tab:hover { background:var(--sel) }
 .tab.on { background:var(--sel); color:var(--acc); font-weight:600 }
+.tab.locked { opacity:.45 }
+.abody { padding:16px 20px; display:flex; flex-direction:column; gap:10px }
+.abody p { margin:0 }
+.abody progress { width:100% }
+.abtns { display:flex; justify-content:flex-end; gap:8px; margin-top:6px }
+.aerr { color:var(--err) }
 .tlabel { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .dot { width:9px; height:9px; border-radius:50%; flex:none; background:var(--line) }
 .dot.done { background:var(--ok) } .dot.offline { background:var(--off) }

@@ -27,30 +27,31 @@ def fake_runner(tmp_path, monkeypatch, body):
     monkeypatch.setenv("PONIA_L3RUN_EXE", str(script))
     ext = ".dll" if sys.platform == "win32" else ".so"
     (tmp_path / "cores" / ("fbneo_libretro" + ext)).write_bytes(b"core bytes")
+    (tmp_path / "x.zip").write_bytes(b"game")
 
 
 def test_run_core_reads_verdict(isolated, monkeypatch):
     fake_runner(isolated, monkeypatch, 'print(\'{"stage":"core_init"}\')\n'
                 'print(\'{"result":"ok","fail_stage":"","first_frame_ms":500,"frames":120,"changes":40,'
                 '"core_build":"v1"}\')')
-    v = l3.run_core("fbneo", "x.zip")
+    v = l3.run_core("fbneo", str(isolated / "x.zip"))
     assert v["result"] == "ok" and v["first_frame_ms"] == 500 and v["core_build"] == "v1"
 
 
 def test_run_core_crash_keeps_last_stage(isolated, monkeypatch):
     fake_runner(isolated, monkeypatch, 'print(\'{"stage":"core_init"}\')\nprint(\'{"stage":"load"}\')\n'
                 'sys.stdout.flush()\nimport os\nos._exit(3)')
-    assert l3.run_core("fbneo", "x.zip") == {"result": "fails", "fail_stage": "load"}      # stopped while loading
+    assert l3.run_core("fbneo", str(isolated / "x.zip")) == {"result": "fails", "fail_stage": "load"}      # stopped while loading
 
 
 def test_run_core_crash_before_the_core_got_going_is_no_run(isolated, monkeypatch):
     fake_runner(isolated, monkeypatch, 'print(\'{"stage":"core_init"}\')\nsys.stdout.flush()\nimport os\nos._exit(3)')
-    assert l3.run_core("fbneo", "x.zip") == {"result": "none", "fail_stage": "core_init"}
+    assert l3.run_core("fbneo", str(isolated / "x.zip")) == {"result": "none", "fail_stage": "core_init"}
 
 
 def test_run_core_hang_is_timeout(isolated, monkeypatch):
     fake_runner(isolated, monkeypatch, 'import time\ntime.sleep(30)')
-    assert l3.run_core("fbneo", "x.zip", timeout=1) == {"result": "none", "fail_stage": "timeout"}   # no run
+    assert l3.run_core("fbneo", str(isolated / "x.zip"), timeout=1) == {"result": "none", "fail_stage": "timeout"}   # no run
 
 
 def test_missing_core():
@@ -66,3 +67,8 @@ def test_runs_csv_format(isolated):
     assert [r["result"] for r in rows] == ["ok", "fails", "fails"]
     assert rows[0]["file"] == "D:/街機/a.zip" and rows[0]["core_build"] == "v1"
     assert list(rows[0]) == ["file", "core", "result", "core_build"]
+
+
+def test_missing_game_file_is_no_run(isolated, monkeypatch):
+    fake_runner(isolated, monkeypatch, "print(" + repr('{"result":"ok"}') + ")")
+    assert l3.run_core("fbneo", str(isolated / "gone.zip")) == {"result": "none", "fail_stage": "game_missing"}

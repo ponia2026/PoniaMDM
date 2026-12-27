@@ -1,10 +1,13 @@
-libretro cores shipped with PoniaMDM (Windows x64)
-==================================================
+libretro cores of the arcade core pack (Windows x64)
+====================================================
 
-Each core is an unmodified binary from the libretro buildbot
-(https://buildbot.libretro.com/nightly/windows/x86_64/latest/) and keeps its upstream license.
-PoniaMDM is distributed free of charge; these cores are passed on non-commercially.
-SHA-256 of the files as shipped is in CORES.sha256.
+The cores are not part of the program. PoniaMDM downloads them into this folder the first time the
+arcade check is used (SHA-256 of every download is checked), or they can be put here by hand from
+the "arcade-pack" release of PoniaMDM on GitHub.
+
+Each core is an unmodified binary (fbneo and mame2003_plus from the libretro buildbot,
+https://buildbot.libretro.com/nightly/windows/x86_64/latest/) and keeps its upstream license. PoniaMDM is distributed free of
+charge; these cores are passed on non-commercially.
 
 fbneo_libretro.dll
   FinalBurn Neo, buildbot build of 2026-12-24 (core version v1.0.0.03, git a60bc9f)
@@ -17,10 +20,8 @@ mame2003_plus_libretro.dll
   License: MAME 0.78 non-commercial license. Full text: MAME2003-Plus-LICENSE.md
 
 mamearcade_libretro.dll
-  MAME 0.289, buildbot build of 2026-12-24 (shipped as mame_libretro.dll by the buildbot, renamed here)
-  Source: https://github.com/libretro/mame
+  MAME 0.289, built by PoniaCore (Windows x64, 2026-12-25)
+  Source: https://github.com/ponia2026/PoniaCore (built from https://github.com/libretro/mame)
   License: GPL-2.0-or-later. Full text: GPL-2.0.txt
-  Source code offer: this binary is passed on unmodified and non-commercially, together with the source
-  information it was offered with (GPL-2.0 section 3c): the corresponding source is the libretro/mame
-  repository as built by the libretro buildbot on 2026-12-24. Its build history is at
-  https://github.com/libretro/mame/commits/ and the buildbot logs are at https://buildbot.libretro.com/.
+  Source code offer: the corresponding source is the libretro/mame repository at the revision PoniaCore
+  built, with the build recipe in the PoniaCore repository; it is passed on unmodified and non-commercially.

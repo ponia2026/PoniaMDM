@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, ident, ops, platforms as P, settings
+from . import __version__, addon, ident, l3, ops, platforms as P, settings
 from .inplace import MdmError
 from .verify import VERIFIER
 
@@ -165,12 +165,35 @@ def verify_export():
         raise HTTPException(400, "err.raw|" + str(e))
 
 
+@app.get("/api/addon/status")
+def addon_status():
+    return addon.status()
+
+
+@app.post("/api/addon/install")
+def addon_install():
+    return {"started": addon.start()}
+
+
+@app.post("/api/addon/open_page")
+def addon_open_page():
+    import webbrowser
+    webbrowser.open(addon.RELEASE_PAGE)
+    return {"ok": True}
+
+
+@app.post("/api/addon/cancel")
+def addon_cancel():
+    addon.cancel()
+    return {"ok": True}
+
+
 @app.post("/api/open_folder")
 def open_folder(req: VerifyPath):
     """Shows a folder this program wrote in Explorer (only folders inside its own data folder)."""
-    base = os.path.abspath(settings.folder())
+    bases = [os.path.abspath(settings.folder()), os.path.abspath(l3.cores_dir())]
     f = os.path.abspath(req.path)
-    if not f.startswith(base + os.sep) or not os.path.isdir(f):
+    if not any(f == b or f.startswith(b + os.sep) for b in bases) or not os.path.isdir(f):
         raise HTTPException(400, "err.folder_missing|" + req.path)
     if sys.platform == "win32":
         os.startfile(f)

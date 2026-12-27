@@ -69,6 +69,8 @@ def run_core(core, game_path, system_dir=None, frames=RUN_FRAMES, timeout=WALL_T
     lib = core_path(core)
     if not os.path.isfile(lib):
         return {"result": "none", "fail_stage": "core_init", "missing_core": True}
+    if not os.path.isfile(game_path):       # a core that opens the game itself would report ok for a file that is not there
+        return {"result": "none", "fail_stage": "game_missing"}
     # Cores write folders and default ini files into the working directory and the system folder:
     # both live in a work folder of this app, never next to the user's games or the program.
     work = work_dir()

@@ -63,6 +63,8 @@ def test_run_then_person_overrides(isolated):
     v = verify.Verifier()
     v.root = str(isolated)
     p = str(isolated / "街機" / "sf2ce.zip")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, "wb").write(b"game")
     v.rows[p] = verify._row_from_answer(str(isolated), answer(p))
     v._answers[p] = {"l3_key": KEY}
     assert v.run([p])
