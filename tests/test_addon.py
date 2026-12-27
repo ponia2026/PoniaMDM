@@ -42,7 +42,7 @@ def run_install():
 
 def test_install_then_status(pack):
     cores, _m, _items = pack
-    assert addon.status()["installed"] is False and len(addon.status()["missing"]) == 3
+    assert addon.status()["installed"] is False and len(addon.status()["missing"]) == len(addon.REQUIRED)
     st = run_install()
     assert st["state"] == "done" and st["installed"] is True and st["error"] == ""
     assert (cores / (l3.CORES["fbneo"] + EXT)).read_bytes() == b"core fbneo"

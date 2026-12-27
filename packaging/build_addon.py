@@ -16,7 +16,7 @@ import os
 import urllib.request
 import zipfile
 
-CORES = ("fbneo", "mame2003_plus", "mamearcade")
+CORES = ("fbneo", "mame2003_plus", "mame2010", "mamearcade")
 
 
 def sha256_of(path):

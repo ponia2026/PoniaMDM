@@ -19,6 +19,12 @@ mame2003_plus_libretro.dll
   Source: https://github.com/libretro/mame2003-plus-libretro
   License: MAME 0.78 non-commercial license. Full text: MAME2003-Plus-LICENSE.md
 
+mame2010_libretro.dll
+  MAME 2010 (0.139), built by PoniaCore (Windows x64, 2026-12-25)
+  Source: https://github.com/ponia2026/PoniaCore (built from https://github.com/libretro/mame2010-libretro)
+  License: the MAME non-commercial license of that era (the same terms as MAME2003-Plus-LICENSE.md);
+  passed on unmodified and non-commercially.
+
 mamearcade_libretro.dll
   MAME 0.289, built by PoniaCore (Windows x64, 2026-12-25)
   Source: https://github.com/ponia2026/PoniaCore (built from https://github.com/libretro/mame)

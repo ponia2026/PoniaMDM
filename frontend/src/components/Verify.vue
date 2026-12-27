@@ -67,6 +67,12 @@ const runChosen = () => runPaths([...chosen.value])
 // Run again every file that was already run (e.g. after pointing to a BIOS folder).
 const tested = computed(() => st.value.rows.filter(r => runnable(r) && Object.keys(r.runs || {}).length))
 const rerunTested = () => runPaths(tested.value.map(r => r.path))
+// The number on the button is only refreshed when no job is running.
+const testedN = ref(0)
+watch(() => [st.value.job.running, st.value.rows], () => { if (!st.value.job.running) testedN.value = tested.value.length }, { immediate: true })
+const foldSrc = ref(false)
+const foldSet = ref(false)
+const runnableN = computed(() => st.value.rows.filter(runnable).length)
 const cancel = () => api('/api/verify/cancel', {}).catch(() => {})
 const wrote = ref('')
 async function writeback() {
@@ -179,25 +185,25 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
 
 <template>
   <section class="card">
-    <h2>{{ t('card.source') }}</h2>
-    <div class="row">
+    <h2 class="foldh" @click="foldSrc = !foldSrc">{{ t('card.source') }}<span class="fold">{{ foldSrc ? '▸ ' + t('v.fold_show') : '▾ ' + t('v.fold_hide') }}</span><span class="mut foldsum" v-if="foldSrc">{{ cfg.path }}</span></h2>
+    <div class="row" v-show="!foldSrc">
       <input class="grow" v-model="cfg.path" :placeholder="t('v.ph')" />
       <button v-if="native()" @click="browse">{{ t('src.browse') }}</button>
       <button v-if="pegasusPath && pegasusPath !== cfg.path" @click="cfg.path = pegasusPath">{{ t('v.use_pegasus') }}</button>
     </div>
-    <p class="hint">{{ t('v.intro') }}</p>
-    <p class="hint warn" v-if="!st.ident">{{ t('v.no_ident') }}</p>
+    <p class="hint" v-show="!foldSrc">{{ t('v.intro') }}</p>
+    <p class="hint warn" v-if="!st.ident && !foldSrc">{{ t('v.no_ident') }}</p>
   </section>
 
   <section class="card">
-    <h2>{{ t('card.settings') }}</h2>
-    <div class="row">
+    <h2 class="foldh" @click="foldSet = !foldSet">{{ t('card.settings') }}<span class="fold">{{ foldSet ? '▸ ' + t('v.fold_show') : '▾ ' + t('v.fold_hide') }}</span></h2>
+    <div class="row" v-show="!foldSet">
       <label><input type="checkbox" v-model="cfg.l2" /> {{ t('v.l2') }}</label>
       <label :title="st.runner ? '' : t('v.no_runner')"><input type="checkbox" v-model="cfg.l3" :disabled="!st.runner" /> {{ t('v.l3') }}</label>
       <label>{{ t('v.cores') }} <select v-model="cfg.cores"><option value="first">{{ t('v.cores_first') }}</option><option value="all">{{ t('v.cores_all') }}</option></select></label>
       <label :title="t('opt.engine_tip')">{{ t('v.system') }} <select v-model="cfg.system"><option value="">{{ t('v.system_auto') }}</option><option value="mame">MAME</option><option value="fbneo">FBNeo</option></select></label>
     </div>
-    <div class="row">
+    <div class="row" v-show="!foldSet">
       <label class="grow bios" :title="t('v.bios_tip')">{{ t('v.bios') }}
         <input class="grow" v-model="cfg.bios" :placeholder="t('v.bios_ph')" />
       </label>
@@ -206,7 +212,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
     <div class="row">
       <button class="primary" :disabled="!cfg.path || st.job.running || (!cfg.l2 && !cfg.l3)" @click="start">{{ t('v.start') }}</button>
       <button :disabled="!chosen.size || st.job.running || !st.runner" @click="runChosen">{{ t('v.run_chosen', { n: chosen.size }) }}</button>
-      <button :disabled="!tested.length || st.job.running || !st.runner" :title="t('v.rerun_tip')" @click="rerunTested">{{ t('v.rerun', { n: tested.length }) }}</button>
+      <button :disabled="!testedN || st.job.running || !st.runner" :title="t('v.rerun_tip')" @click="rerunTested">{{ t('v.rerun', { n: testedN }) }}</button>
       <button v-if="st.job.running" class="stop" @click="cancel">{{ t('v.cancel') }}</button>
       <button :disabled="st.job.running || !st.plays.ok" :title="t('v.writeback_tip')" @click="writeback">{{ t('v.writeback') }}</button>
       <button :disabled="st.job.running || !ranAny" :title="t('v.export_tip')" @click="exportRuns">{{ t('v.export') }}</button>
@@ -225,6 +231,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         <template v-else>{{ t('v.export_none') }}</template>
         <span v-if="exported.skipped"> {{ t('v.export_skipped', { n: exported.skipped }) }}</span>
       </p>
+      <p class="hint" v-if="st.rows.length">{{ t('v.breakdown', { total: st.rows.length, run: runnableN, rest: st.rows.length - runnableN }) }}</p>
       <div class="row chips">
         <button v-for="f in FILTERS" :key="f" class="chip" :class="['c-' + f, { on: filter === f }]" @click="filter = f">{{ t('vfl.' + f) }} {{ counts[f] }}</button>
       </div>
@@ -293,6 +300,9 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
 .vstatus { display:flex; flex-direction:column; min-height:0; flex:1; overflow-y:auto; padding-bottom:2px }
 button.stop { background:var(--err); border-color:var(--err); color:#fff; font-weight:600 }
 button.stop:hover:not(:disabled) { background:var(--err); color:#fff; filter:brightness(1.15) }
+.foldh { cursor:pointer; display:flex; align-items:baseline; gap:10px }
+.fold { font-size:12px; font-weight:400; color:var(--mut) }
+.foldsum { font-size:12px; font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .chips { gap:6px }
 .bios { display:flex; align-items:center; gap:6px }
 .chip { height:24px; border-radius:12px; padding:0 10px; font-size:12px }

@@ -33,7 +33,8 @@ from . import ident, l3, writer
 FILES_ORDER = ("complete", "missing", "needs", "unknown", "bios")
 VERDICTS = ("ok", "partial", "fail")
 CACHE_VERSION = 2
-PARALLEL_RUNS = 3             # games run at the same time (each in its own process)
+STILL_CHANGES = 3             # fewer picture changes than this count as a picture that did not move
+PARALLEL_RUNS = 3            # games run at the same time (each in its own process)
 
 
 def _in_bios_dir(bios_dir, name):
@@ -113,9 +114,16 @@ def _final(row):
     return ""
 
 
+def _needs_look(run):
+    """An ok run is worth a person's look when nothing was drawn, or the picture hardly ever changed
+    (a frozen error or warning screen). A picture that changed a few times is an ordinary start-up."""
+    ev = run.get("evidence")
+    return ev == "black" or (ev == "still" and run.get("changes", 0) < STILL_CHANGES)
+
+
 def _refresh(row):
     row["verdict"] = _final(row)
-    row["review"] = any(r.get("auto") == "ok" and not r.get("human") and r.get("evidence") in ("still", "black")
+    row["review"] = any(r.get("auto") == "ok" and not r.get("human") and _needs_look(r)
                         for r in (row.get("runs") or {}).values())
 
 
@@ -142,6 +150,8 @@ class Verifier:
                 if data.get("version") != CACHE_VERSION:      # results of an older rule are not reused
                     raise ValueError("old cache")
                 self.rows = {r["path"]: r for r in data.get("rows", [])}
+                for r in self.rows.values():            # the review rule may have changed since it was saved
+                    _refresh(r)
                 self._answers = data.get("answers", {})
             except (OSError, ValueError, KeyError):
                 pass

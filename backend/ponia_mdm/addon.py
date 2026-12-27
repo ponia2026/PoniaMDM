@@ -19,7 +19,7 @@ from . import l3
 
 MANIFEST_URL = "https://github.com/ponia2026/PoniaMDM/releases/download/arcade-pack/arcade-pack.json"
 RELEASE_PAGE = "https://github.com/ponia2026/PoniaMDM/releases/tag/arcade-pack"
-REQUIRED = ("fbneo", "mame2003_plus", "mamearcade")      # the arcade page is usable when all of these are present
+REQUIRED = ("fbneo", "mame2003_plus", "mame2010", "mamearcade")      # the arcade page is usable when all of these are present
 CHUNK = 256 * 1024
 NET_TIMEOUT = 20
 

@@ -27,7 +27,7 @@ Ponia Metadata Manager · Windows 10／11 綠色版
 --------
 - poniaident（L1／L2 判定）：_internal\poniaident\
 - 資料包（MAME 0.289、MAME 2003-Plus、MAME 2010、FBNeo 清單）與 PoniaIdent 公開實測結果：_internal\poniaident\dat\
-- libretro 核心：不內附。第一次點「驗證 → 街機」時才下載（fbneo、mame2003_plus、mamearcade，放進 _internal\cores\，下載後會做 SHA-256 檢查）。連不上網時，可到 PoniaMDM 的 GitHub Release「arcade-pack」手動下載，再把核心檔放進該資料夾。
+- libretro 核心：不內附。第一次點「驗證 → 街機」時才下載（fbneo、mame2003_plus、mame2010、mamearcade，放進 _internal\cores\，下載後會做 SHA-256 檢查）。連不上網時，可到 PoniaMDM 的 GitHub Release「arcade-pack」手動下載，再把核心檔放進該資料夾。
 - 實測執行器 ponia-l3run：_internal\runner\
 各元件的授權見 _internal\poniaident\licenses、_internal\poniaident\dat\licenses 與 _internal\cores\CORES.txt。
 FBNeo、MAME 2003-Plus 的授權只允許非商業使用，本程式免費散布。

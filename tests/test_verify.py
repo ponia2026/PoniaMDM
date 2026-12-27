@@ -27,7 +27,7 @@ def isolated(tmp_path, monkeypatch):
     script.write_text("#!%s\nimport sys, os\nd = sys.argv[sys.argv.index('--snapshot') + 1]\n"
                       "open(os.path.join(d, 's1.bmp'), 'wb').write(b'BM')\n"
                       "print('{\"result\":\"ok\",\"fail_stage\":\"\",\"reason\":\"\",\"frames\":600,\"evidence\":\"still\","
-                      "\"first_frame_ms\":10,\"changes\":3,\"core_build\":\"x\"}')\n" % sys.executable)
+                      "\"first_frame_ms\":10,\"changes\":1,\"core_build\":\"x\"}')\n" % sys.executable)
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("PONIA_L3RUN_EXE", str(script))
     return tmp_path
