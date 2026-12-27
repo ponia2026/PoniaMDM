@@ -288,7 +288,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
 <style>
 .vstatus { display:flex; flex-direction:column; min-height:0; flex:1; overflow-y:auto; padding-bottom:2px }
 button.stop { background:var(--err); border-color:var(--err); color:#fff; font-weight:600 }
-button.stop:hover { filter:brightness(1.1) }
+button.stop:hover:not(:disabled) { background:var(--err); color:#fff; filter:brightness(1.15) }
 .chips { gap:6px }
 .bios { display:flex; align-items:center; gap:6px }
 .chip { height:24px; border-radius:12px; padding:0 10px; font-size:12px }
