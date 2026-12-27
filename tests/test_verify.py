@@ -164,7 +164,7 @@ def test_missing_rom_is_not_a_failure_of_the_core(isolated, monkeypatch):
     assert v.run([p])
     wait(v)
     run = v.rows[p]["runs"]["fbneo"]
-    assert run["auto"] == "none" and run["fail_stage"] == "missing_rom" and v.rows[p]["verdict"] == ""
+    assert run["auto"] == "none" and run["fail_stage"] == "missing_rom" and v.rows[p]["verdict"] == "fail"
     assert v.export(str(isolated / "out"))["runs"] == 0      # nothing about the core to hand on
 
 

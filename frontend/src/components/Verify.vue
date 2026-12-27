@@ -101,14 +101,14 @@ async function writeback() {
 }
 
 // ---- list: filters, search, groups, virtual scrolling
-const FILTERS = ['all', 'fail', 'review', 'missing', 'ok', 'unknown']
+const FILTERS = ['all', 'ok', 'fail', 'review', 'unknown']
 const reviewed = r => Object.values(r.runs || {}).some(x => x.human)
-// Runs refused only because ROM files are missing, and none that played.
-const noRom = r => !r.verdict && Object.values(r.runs || {}).some(x => x.fail_stage === 'missing_rom')
+// Did not play, and the only thing the cores said was that ROM files are missing.
+const noRom = r => r.verdict === 'fail' && Object.values(r.runs || {}).some(x => x.fail_stage === 'missing_rom')
+  && !Object.values(r.runs || {}).some(x => x.auto === 'fails')
 const match = (r, f) => f === 'all' ? true
-  : f === 'fail' ? r.verdict === 'fail'
+  : f === 'fail' ? (r.verdict === 'fail' || (r.verdict !== 'ok' && ['missing', 'needs'].includes(r.files)))
   : f === 'review' ? !!r.review
-  : f === 'missing' ? ['missing', 'needs'].includes(r.files) || noRom(r)
   : f === 'ok' ? r.verdict === 'ok'
   : f === 'unknown' ? ['unknown', 'bios'].includes(r.files) : true
 const counts = computed(() => Object.fromEntries(FILTERS.map(f => [f, st.value.rows.filter(r => match(r, f)).length])))
@@ -136,6 +136,9 @@ const first = computed(() => Math.max(0, Math.floor(scrollTop.value / ROW) - 5))
 const slice = computed(() => flat.value.slice(first.value, first.value + Math.ceil(viewH.value / ROW) + 10))
 function onScroll(e) { scrollTop.value = e.target.scrollTop }
 function measure() { if (listEl.value) viewH.value = listEl.value.clientHeight || 320 }
+// The list changes height when a card above it is folded or the window is resized.
+const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+watch(listEl, (el, old) => { if (!ro) return; if (old) ro.unobserve(old); if (el) ro.observe(el); measure() })
 
 function toggle(r) { const s = new Set(chosen.value); s.has(r.path) ? s.delete(r.path) : s.add(r.path); chosen.value = s }
 function chooseShown() { chosen.value = new Set(shown.value.filter(runnable).map(r => r.path)) }
@@ -145,15 +148,27 @@ const filesText = r => r.files === 'missing' ? t('vf.missing', { n: r.missing.le
   : r.files === 'needs' ? t('vf.needs', { set: r.needs.join(', ') }) : t('vf.' + r.files)
 const filesCls = r => ({ complete: 'ok', missing: 'warn', needs: 'err', unknown: 'mut', bios: 'mut' })[r.files]
 const playText = r => {
-  if (!r.verdict) return noRom(r) ? t('vr.missing_rom') : t('vr.untested')
+  if (!r.verdict) return t('vr.untested')
   const good = Object.entries(r.runs).filter(([, x]) => (x.human || x.auto) === 'ok').map(([c]) => c)
-  return r.verdict === 'ok' ? t('vp.ok', { core: good[0] }) : t('vr.' + r.verdict)
+  if (r.verdict === 'ok') return t(Object.values(r.runs).some(x => x.human === 'ok') ? 'vp.ok' : 'vp.started', { core: good[0] })
+  if (r.verdict !== 'fail') return t('vr.' + r.verdict)
+  return t('vr.fail') + ' · ' + failWhy(r) + ' · ' + t('v.tried', { n: Object.keys(r.runs).length, m: r.cores.length })
+}
+// Why a file does not play: what the cores said (once per kind), or a person's verdict.
+const failWhy = r => {
+  const why = new Set()
+  for (const x of Object.values(r.runs || {})) {
+    if (x.human === 'fail') why.add(t('v.human_fail'))
+    else if (!x.human && (x.auto === 'fails' || x.fail_stage === 'missing_rom')) why.add(t(x.fail_stage ? 'stage.' + x.fail_stage : 'vr.run_fails'))
+  }
+  if (noRom(r)) return t('stage.missing_rom_short')
+  return [...why].join(' / ') || t('vr.run_fails')
 }
 // One mark per core that was run, so every core's result is visible next to the verdict.
 const SHORT = { mame2003_plus: '2003+', mame2010: '2010', mamearcade: 'arcade' }
 const MARK = { ok: '✓', fail: '✗', fails: '✗', partial: '△' }
 const coreMarks = r => Object.entries(r.runs || {}).map(([c, x]) => (SHORT[c] || c) + ' ' + (MARK[x.human || x.auto] || '—')).join(' · ')
-const playCls = r => ({ ok: 'ok', partial: 'warn', fail: 'err' })[r.verdict] || (noRom(r) ? 'warn' : 'mut')
+const playCls = r => ({ ok: 'ok', partial: 'warn', fail: 'err' })[r.verdict] || 'mut'
 const headText = h => group.value === 'folder' ? (h === '.' ? t('v.root') : h) : t('vr.' + h)
 
 // ---- detail card
@@ -204,7 +219,7 @@ onMounted(async () => {
   await openRoot(); await load(); loadAd(); measure(); window.addEventListener('resize', measure)
   if (props.autostart && props.cfg.path && !st.value.job.running) { emit('started'); start() }
 })
-onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', measure) })
+onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', measure); if (ro) ro.disconnect() })
 </script>
 
 <template>
@@ -340,16 +355,16 @@ button.stop:hover:not(:disabled) { background:var(--err); color:#fff; filter:bri
 .bios { display:flex; align-items:center; gap:6px }
 .chip { height:24px; border-radius:12px; padding:0 10px; font-size:12px }
 .chip.on { border-color:var(--acc); color:var(--acc); background:var(--sel) }
-.vlist, .vlist.box.tall { flex:1 0 240px; min-height:240px; overflow-x:hidden; overflow-y:auto; position:relative }
-.vhead, .vrow { display:grid; grid-template-columns:26px minmax(0,1.2fr) minmax(0,0.7fr) minmax(0,1.5fr) minmax(0,1.6fr); align-items:center; gap:6px; padding:0 8px; height:28px }
+.vlist, .vlist.box.tall { flex:1 1 0; min-height:120px; overflow-x:hidden; overflow-y:auto; position:relative }
+.vhead, .vrow { display:grid; grid-template-columns:26px minmax(0,1.1fr) minmax(0,0.6fr) minmax(0,1.1fr) minmax(0,2fr); align-items:center; gap:6px; padding:0 8px; height:28px }
 .vhead { position:sticky; top:0; z-index:1; background:var(--card); border-bottom:1px solid var(--line); font-weight:600 }
 .vrow { border-bottom:1px solid var(--line); cursor:pointer }
 .vrow:hover, .vrow.sel { background:var(--sel) }
 .vrow > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .vgroup { height:28px; line-height:28px; padding:0 10px; background:var(--bg); color:var(--mut); font-size:12px; border-bottom:1px solid var(--line) }
 .ok { color:var(--ok) } .warn { color:var(--off) } .err { color:var(--err) } .mut { color:var(--mut) }
-.vsplit { display:flex; gap:10px; flex:1 0 360px; min-height:360px }
-.vleft { flex:1 1 0; min-width:0; display:flex; flex-direction:column }
+.vsplit { display:flex; gap:10px; flex:1 1 0; min-height:220px }
+.vleft { flex:1 1 0; min-width:0; min-height:0; display:flex; flex-direction:column }
 .vsplit.two .vleft { flex:1 1 52% }
 .vsplit .detail { flex:0 0 46%; min-width:0; margin-top:0; overflow-y:auto }
 .between { justify-content:space-between }

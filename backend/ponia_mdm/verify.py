@@ -166,6 +166,8 @@ def _row_from_answer(root, a):
 
 def _shown(run):
     """What the list shows for one run: the person's word, else the automatic result."""
+    if run.get("fail_stage") == "missing_rom":
+        return run.get("human") or "fail"     # it was run and could not be played; only the export leaves it out
     return run.get("human") or {"ok": "ok", "fails": "fail"}.get(run.get("auto"), "")
 
 
@@ -190,8 +192,12 @@ def _refresh(row):
     for r in (row.get("runs") or {}).values():
         _reclassify(r)
     row["verdict"] = _final(row)
-    row["review"] = any(r.get("auto") == "ok" and not r.get("human") and _needs_look(r)
-                        for r in (row.get("runs") or {}).values())
+    runs = (row.get("runs") or {}).values()
+    # Nothing to look at when some core clearly played it (or a person already said so).
+    sure = any(r.get("human") == "ok" or (r.get("auto") == "ok" and not r.get("human") and not _needs_look(r))
+               for r in runs)
+    row["review"] = not sure and any(r.get("auto") == "ok" and not r.get("human") and _needs_look(r)
+                                     for r in runs)
 
 
 class Verifier:
@@ -331,19 +337,22 @@ class Verifier:
                 verdict = l3.run_core(core, p, snapshot_dir=shots)
                 if verdict.get("missing_core"):
                     return
-                auto, why = verdict.get("result", "none"), verdict.get("fail_stage") or ""
-                if auto == "fails" and any(not _in_bios_dir(bios_dir, d.get("name")) for d in row.get("deps") or []):
-                    # Dependencies (a bios or a parent) that are nowhere near the archive were not part of
-                    # the setup: such a failure is not a result about the core (METADATA.md section 5).
-                    auto, why = "none", "deps"
-                run = {"auto": auto, "human": "", "reason": (verdict.get("reason") or "")[:200],
-                       "evidence": verdict.get("evidence") or "", "fail_stage": why,
-                       "first_frame_ms": verdict.get("first_frame_ms", -1),
-                       "frames": verdict.get("frames", 0), "changes": verdict.get("changes", 0),
-                       "core_build": (verdict.get("core_build") or "")[:64],
-                       "date": time.strftime("%Y-%m-%d"),
-                       "shots": [n for n in l3.SNAPSHOTS if os.path.isfile(os.path.join(shots, n + ".bmp"))],
-                       "shot_dir": shots}
+
+                def build(v):
+                    auto, why = v.get("result", "none"), v.get("fail_stage") or ""
+                    if auto == "fails" and any(not _in_bios_dir(bios_dir, d.get("name")) for d in row.get("deps") or []):
+                        # Dependencies (a bios or a parent) that are nowhere near the archive were not part of
+                        # the setup: such a failure is not a result about the core (METADATA.md section 5).
+                        auto, why = "none", "deps"
+                    return {"auto": auto, "human": "", "reason": (v.get("reason") or "")[:200],
+                            "evidence": v.get("evidence") or "", "fail_stage": why,
+                            "first_frame_ms": v.get("first_frame_ms", -1),
+                            "frames": v.get("frames", 0), "changes": v.get("changes", 0),
+                            "core_build": (v.get("core_build") or "")[:64],
+                            "date": time.strftime("%Y-%m-%d"),
+                            "shots": [n for n in l3.SNAPSHOTS if os.path.isfile(os.path.join(shots, n + ".bmp"))],
+                            "shot_dir": shots}
+                run = build(verdict)
                 _reclassify(run)
                 with self._lock:
                     row["runs"][core] = run

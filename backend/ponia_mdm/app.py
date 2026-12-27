@@ -278,7 +278,7 @@ def run(host="127.0.0.1", headless=False):
         import webview
         width, height = _window_size()           # the default size is also the minimum size
         w = webview.create_window("PoniaMDM", url, width=width, height=height,
-                                  min_size=(width, height), js_api=Api())
+                                  min_size=(width, height), js_api=Api(), maximized=True)
         ico = _resource("ponia.ico")
         webview.start(menu=_menu(w), icon=ico if os.path.isfile(ico) else None)
     except Exception:
