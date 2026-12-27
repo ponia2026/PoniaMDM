@@ -179,7 +179,7 @@ class Verifier:
                     plays["review"] += 1
             return {"root": self.root, "job": dict(self.job), "files": counts, "plays": plays,
                     "ident": ident.available(), "runner": os.path.isfile(l3.runner_path()),
-                    "cores": [c for c in l3.CORES if os.path.isfile(l3.core_path(c))],
+                    "cores": [c for c in l3.CORES if c != "mamearcade_full" and os.path.isfile(l3.core_path(c))],
                     "rows": rows}
 
     # ---- jobs ----

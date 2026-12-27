@@ -17,6 +17,7 @@ NAME = "PoniaMDM.settings.json"
 # File > Save file / Open file exchange.
 DEFAULTS = {"theme": "system", "lang": "", "tab": "pegasus", "slots": {},     # lang "" = follow the OS
             # verify: arcade check page (folder, which layers, how many cores per game)
+            "mame_full": False,       # use the buildbot build of mamearcade (downloaded separately)
             "verify": {"path": "", "l2": True, "l3": True, "cores": "first"}}
 
 

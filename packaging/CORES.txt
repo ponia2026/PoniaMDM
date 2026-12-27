@@ -31,3 +31,9 @@ mamearcade_libretro.dll
   License: GPL-2.0-or-later. Full text: GPL-2.0.txt
   Source code offer: the corresponding source is the libretro/mame repository at the revision PoniaCore
   built, with the build recipe in the PoniaCore repository; it is passed on unmodified and non-commercially.
+
+mamearcade_full_libretro.dll  (optional, downloaded only when ticked in the verify settings)
+  Current MAME core from the libretro buildbot (Windows x64), unmodified.
+  Source: https://buildbot.libretro.com/nightly/windows/x86_64/latest/ (built from https://github.com/libretro/mame)
+  License: GPL-2.0-or-later. Full text: GPL-2.0.txt
+  Source code offer: the corresponding source is the libretro/mame repository; passed on unmodified and non-commercially.

@@ -26,6 +26,22 @@ const api = async (url, body) => {
 const errText = e => { const [k, ...a] = String(e.message).split('|'); return k.startsWith('err.') ? t(k, { arg: a.join('|') }) : e.message }
 const native = () => window.pywebview && window.pywebview.api
 async function browse() { const p = await window.pywebview.api.pick_folder(); if (p) props.cfg.path = p }
+// The optional buildbot build of mamearcade: ticking it downloads it first when needed.
+const ad = ref({})
+let adTimer = null
+async function loadAd() {
+  try { ad.value = await api('/api/addon/status') } catch (e) { return }
+  clearTimeout(adTimer)
+  if (ad.value.state === 'downloading' || ad.value.state === 'extracting') adTimer = setTimeout(loadAd, 700)
+}
+async function toggleFull(ev) {
+  err.value = ''
+  try { await api('/api/addon/mame_full', { on: ev.target.checked }) } catch (e) { err.value = errText(e) }
+  await loadAd()
+}
+const fullBusy = computed(() => ['downloading', 'extracting'].includes(ad.value.state) && ad.value.core === 'mamearcade_full')
+const fullPct = computed(() => ad.value.total ? Math.floor(100 * ad.value.done / ad.value.total) : 0)
+const fullErr = computed(() => ad.value.state === 'error' && ad.value.error ? t('addon.err.' + ad.value.error) : '')
 async function browseBios() { const p = await window.pywebview.api.pick_folder(); if (p) props.cfg.bios = p }
 
 // ---- state polling while a job runs
@@ -177,7 +193,7 @@ const progress = computed(() => {
 })
 
 onMounted(async () => {
-  await openRoot(); await load(); measure(); window.addEventListener('resize', measure)
+  await openRoot(); await load(); loadAd(); measure(); window.addEventListener('resize', measure)
   if (props.autostart && props.cfg.path && !st.value.job.running) { emit('started'); start() }
 })
 onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', measure) })
@@ -208,6 +224,11 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         <input class="grow" v-model="cfg.bios" :placeholder="t('v.bios_ph')" />
       </label>
       <button v-if="native()" @click="browseBios">{{ t('src.browse') }}</button>
+    </div>
+    <div class="row" v-show="!foldSet">
+      <label :title="t('v.full_tip')"><input type="checkbox" :checked="ad.full_on" :disabled="fullBusy || st.job.running" @change="toggleFull" /> {{ t('v.full') }}</label>
+      <span class="hint" v-if="fullBusy">{{ t('v.full_dl', { pct: fullPct }) }}</span>
+      <span class="hint err" v-else-if="fullErr">{{ fullErr }}</span>
     </div>
     <div class="row">
       <button class="primary" :disabled="!cfg.path || st.job.running || (!cfg.l2 && !cfg.l3)" @click="start">{{ t('v.start') }}</button>

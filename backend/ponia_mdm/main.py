@@ -176,6 +176,20 @@ def addon_install():
     return {"started": addon.start()}
 
 
+class AddonFull(BaseModel):
+    on: bool
+
+
+@app.post("/api/addon/mame_full")
+def addon_mame_full(req: AddonFull):
+    """Choose the buildbot build of mamearcade; it is downloaded first when it is not there yet."""
+    started = False
+    if req.on and not os.path.isfile(l3._lib(addon.FULL_ID)):
+        started = addon.start(full=True)
+    settings.save({"mame_full": req.on})
+    return {"started": started}
+
+
 @app.post("/api/addon/open_page")
 def addon_open_page():
     import webbrowser

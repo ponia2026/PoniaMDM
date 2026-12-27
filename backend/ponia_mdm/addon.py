@@ -15,11 +15,12 @@ import threading
 import urllib.request
 import zipfile
 
-from . import l3
+from . import l3, settings
 
 MANIFEST_URL = "https://github.com/ponia2026/PoniaMDM/releases/download/arcade-pack/arcade-pack.json"
 RELEASE_PAGE = "https://github.com/ponia2026/PoniaMDM/releases/tag/arcade-pack"
 REQUIRED = ("fbneo", "mame2003_plus", "mame2010", "mamearcade")      # the arcade page is usable when all of these are present
+FULL_ID = "mamearcade_full"     # optional manifest entry: the buildbot build of mamearcade
 CHUNK = 256 * 1024
 NET_TIMEOUT = 20
 
@@ -54,7 +55,7 @@ def _writable(folder):
 
 
 def missing():
-    return [c for c in REQUIRED if not os.path.isfile(l3.core_path(c))]
+    return [c for c in REQUIRED if not os.path.isfile(l3._lib(c))]
 
 
 def status():
@@ -62,7 +63,8 @@ def status():
         out = dict(_STATE)
     miss = missing()
     out.update(installed=not miss, missing=miss, dir=l3.cores_dir(), page=RELEASE_PAGE,
-               writable=_writable(l3.cores_dir()))
+               writable=_writable(l3.cores_dir()), full_installed=os.path.isfile(l3._lib(FULL_ID)),
+               full_on=bool(settings.load().get("mame_full")))
     return out
 
 
@@ -130,7 +132,7 @@ def _discard(path):
 
 def _extract(item, archive, folder):
     """Put the core's library into `folder` under its final name (written beside it, then renamed)."""
-    final = l3.core_path(item["id"])
+    final = l3._lib(item["id"])
     _set(state="extracting")
     part = final + ".part"
     try:
@@ -154,13 +156,16 @@ def _extract(item, archive, folder):
         raise AddonError("write", str(e))
 
 
-def _install():
+def _install(full=False):
     try:
         folder = l3.cores_dir()
         if not _writable(folder):
             raise AddonError("write", folder)
         manifest = load_manifest()
-        items = [c for c in manifest["cores"] if not os.path.isfile(l3.core_path(c["id"]))]
+        # An "optional" core is fetched only when asked for.
+        items = [c for c in manifest["cores"]
+                 if (full or not c.get("optional")) and (not c.get("optional") or c["id"] == FULL_ID)
+                 and not os.path.isfile(l3._lib(c["id"]))]
         need = sum(int(c.get("size") or 0) * 4 for c in items)      # archive plus the library it holds
         if need and shutil.disk_usage(folder).free < need:
             raise AddonError("space", folder)
@@ -179,15 +184,15 @@ def _install():
         _set(state="error", core="", error="unknown", detail=str(e))
 
 
-def start():
-    """Start the download; False when one is already running."""
+def start(full=False):
+    """Start the download (with `full`, the optional buildbot mamearcade); False when one is already running."""
     global _THREAD
     with _LOCK:
         if _THREAD is not None and _THREAD.is_alive():
             return False
         _CANCEL.clear()
         _STATE.update(state="downloading", core="", done=0, total=0, error="", detail="")
-        _THREAD = threading.Thread(target=_install, daemon=True)
+        _THREAD = threading.Thread(target=_install, args=(full,), daemon=True)
         _THREAD.start()
     return True
 

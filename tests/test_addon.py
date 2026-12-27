@@ -49,6 +49,22 @@ def test_install_then_status(pack):
     assert not [n for n in os.listdir(cores) if n.endswith((".part", ".download"))]
 
 
+def test_optional_full_build_only_when_asked(pack):
+    cores, manifest, items = pack
+    z = manifest.parent / "full.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("mamearcade_libretro" + EXT, b"core full")
+    items.append({"id": "mamearcade_full", "optional": True, "member": "mamearcade_libretro" + EXT, "url": z.as_uri(),
+                  "sha256": hashlib.sha256(z.read_bytes()).hexdigest(), "size": z.stat().st_size})
+    manifest.write_text(json.dumps({"cores": items}), encoding="utf-8")
+    run_install()
+    assert not (cores / (l3.CORES["mamearcade_full"] + EXT)).exists()
+    assert addon.start(full=True)
+    addon.wait()
+    assert (cores / (l3.CORES["mamearcade_full"] + EXT)).read_bytes() == b"core full"
+    assert (cores / (l3.CORES["mamearcade"] + EXT)).read_bytes() == b"core mamearcade"
+
+
 def test_hash_mismatch_installs_nothing_for_that_core(pack):
     cores, manifest, items = pack
     items[1]["sha256"] = "0" * 64

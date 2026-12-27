@@ -27,6 +27,8 @@ CORES = {
     "mame2003_plus": "mame2003_plus_libretro",
     "mame2010": "mame2010_libretro",
     "mamearcade": "mamearcade_libretro",
+    # The official buildbot build of mamearcade; optional, used in place of "mamearcade" when chosen.
+    "mamearcade_full": "mamearcade_full_libretro",
 }
 
 
@@ -40,9 +42,17 @@ def cores_dir():
     return os.environ.get("PONIA_CORES_DIR") or os.path.join(_base(), "cores")
 
 
-def core_path(core):
+def _lib(core):
     ext = ".dll" if sys.platform == "win32" else ".so"
     return os.path.join(cores_dir(), CORES[core] + ext) if core in CORES else ""
+
+
+def core_path(core):
+    """Library file of a core. With the "mame_full" setting on and that build present, mamearcade
+    resolves to the buildbot build."""
+    if core == "mamearcade" and settings.load().get("mame_full") and os.path.isfile(_lib("mamearcade_full")):
+        return _lib("mamearcade_full")
+    return _lib(core)
 
 
 def work_dir():
