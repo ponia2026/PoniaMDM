@@ -14,9 +14,10 @@ import sys
 
 from . import settings
 
-SNAPSHOTS = ("s1", "s4", "s5", "s7", "last")   # pictures the runner saves: 1 s, 4 s, 7 s, last frame (s5 only in older runs)
-RUN_FRAMES = 420             # frames per run (PoniaIdent METADATA.md section 5: a fixed number, 30 or more)
-WALL_TIMEOUT = 30            # wall-clock seconds before a run is given up (no result is written)
+SNAPSHOTS = ("s1", "s3", "s6", "s9", "s12", "s15", "s4", "s5", "s7", "last")   # pictures the runner saves at those seconds, and the last frame (s4, s5, s7: older runs)
+RUN_FRAMES = 900             # most frames per run: 15 s at 60 fps (a run stops earlier once the picture clearly moves)
+STOP_CHANGES = 30            # picture changes after which a run ends at the next whole second (the "moving" evidence)
+WALL_TIMEOUT = 60            # wall-clock seconds before a run is given up (no result is written)
 FAIL_STAGES = ("load", "core_init", "driver", "video", "timeout")
 # PoniaIdent's name for the build the runs are made on; it is the `--target` of l3_add_runs.py.
 TARGET = "windows-x64" if sys.platform == "win32" else "linux-x86_64"
@@ -70,23 +71,34 @@ def sync_bios(bios_dir):
     os.makedirs(dest, exist_ok=True)
     n = 0
     for name in os.listdir(bios_dir):
-        src, dst = os.path.join(bios_dir, name), os.path.join(dest, name)
-        if not os.path.isfile(src):
-            continue
-        try:
-            if os.path.isfile(dst) and os.path.getsize(dst) == os.path.getsize(src):
-                continue
-            if os.path.lexists(dst):
-                os.remove(dst)
-            try:
-                os.link(src, dst)
-            except OSError:
-                import shutil
-                shutil.copy2(src, dst)
+        src = os.path.join(bios_dir, name)
+        if os.path.isfile(src) and _link(src, os.path.join(dest, name)):
             n += 1
-        except OSError:
-            continue
     return n
+
+
+def _link(src, dst):
+    """Hard link (or copy) src to dst unless a file of the same size is already there. True when it was made."""
+    try:
+        if os.path.isfile(dst) and os.path.getsize(dst) == os.path.getsize(src):
+            return False
+        if os.path.lexists(dst):
+            os.remove(dst)
+        try:
+            os.link(src, dst)
+        except OSError:
+            import shutil
+            shutil.copy2(src, dst)
+        return True
+    except OSError:
+        return False
+
+
+def link_into_system(src):
+    """Makes one archive (a parent set found somewhere else in the scanned tree) visible to the cores."""
+    dest = os.path.join(work_dir(), "system")
+    os.makedirs(dest, exist_ok=True)
+    return _link(src, os.path.join(dest, os.path.basename(src)))
 
 
 def runner_path():
@@ -115,7 +127,7 @@ def run_core(core, game_path, system_dir=None, frames=RUN_FRAMES, timeout=WALL_T
     system_dir = system_dir or os.path.join(work, "system")
     os.makedirs(system_dir, exist_ok=True)
     cmd = [runner_path(), lib, game_path, "--frames", str(frames),
-           "--system-dir", system_dir, "--save-dir", system_dir]
+           "--system-dir", system_dir, "--save-dir", system_dir, "--stop-at-changes", str(STOP_CHANGES)]
     if snapshot_dir:
         os.makedirs(snapshot_dir, exist_ok=True)
         for name in SNAPSHOTS:

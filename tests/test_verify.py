@@ -270,3 +270,30 @@ def test_generator_line_and_ownership(isolated):
     assert inplace.kept_fields(str(legacy)) == {"sf2ce.zip": [("x-core-tested", "\nfbneo windows-x64 ok 2026-12-25")]}
     _meta(a, extra=[("x-core", "mame2003_plus")])
     assert ("x-core", "mame2003_plus") in inplace.kept_fields(str(ours))["sf2ce.zip"]
+
+
+def test_parent_in_another_folder_is_made_visible_to_the_cores(isolated, monkeypatch):
+    monkeypatch.setattr(l3, "run_core", lambda core, path, **kw: {"result": "ok", "evidence": "moving", "frames": 60, "changes": 40})
+    v = verify.Verifier()
+    v.root = str(isolated)
+    child, parent = isolated / "A" / "child.zip", isolated / "B" / "parent.zip"
+    for f in (child, parent):
+        f.parent.mkdir()
+        f.write_bytes(b"zip")
+    for f in (child, parent):
+        v.rows[str(f)] = verify._row_from_answer(str(isolated), answer(str(f)))
+    v.rows[str(child)]["needs"] = ["parent"]
+    assert v.run([str(child)])
+    wait(v)
+    assert (l3.work_dir() and os.path.isfile(os.path.join(l3.work_dir(), "system", "parent.zip")))
+
+
+def test_bios_flag_needs_a_name_match_or_certainty():
+    a = answer("r/mslug3cq.zip", "probable")
+    a["candidates"][0].update({"bios": True, "name_match": False})
+    assert verify._row_from_answer("r", a)["files"] != "bios"
+    a["candidates"][0].update({"name_match": True})
+    assert verify._row_from_answer("r", a)["files"] == "bios"
+    b = answer("r/tms32032.zip", "certain")
+    b["candidates"][0].update({"bios": True, "name_match": False})
+    assert verify._row_from_answer("r", b)["files"] == "bios"

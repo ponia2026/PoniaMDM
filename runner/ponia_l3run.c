@@ -6,7 +6,8 @@
  *
  *   ponia-l3run <core library> <game file> [--system-dir DIR] [--save-dir DIR] [--frames N]
  *               [--option key=value ...]   core options; every other option keeps the core's default
- *               [--snapshot DIR]           save s1.bmp, s4.bmp, s7.bmp and last.bmp (1 s, 4 s, 7 s, last frame) into DIR
+ *               [--stop-at-changes N]      stop at a whole second once the picture changed N times (0 = run all frames)
+               [--snapshot DIR]           save s1, s3, s6, s9, s12, s15 (seconds reached) and last (final frame) as .bmp into DIR
  *
  * Output on stdout, one JSON object per line:
  *   {"stage":"core_init"} ... progress lines, so a caller that has to kill a stuck run knows how far it got
@@ -135,6 +136,16 @@ static void stage(const char *name) { emit("{\"stage\":\"%s\"}", name); }
 
 static char core_message[200];   /* first message in which the core reported missing or wrong files */
 
+/* The core is never unloaded: some cores crash or hang on shutdown, and nothing is left to do. On Windows a normal
+ * exit would still run the detach routine of every loaded library, so the process is terminated directly. */
+static __attribute__((noreturn)) void leave(void) {
+    fflush(stdout);
+#ifdef _WIN32
+    TerminateProcess(GetCurrentProcess(), 0);
+#endif
+    _Exit(0);
+}
+
 static void finish(const char *result, const char *fail_stage, double fps, const char *core_build) {
     char build[160], note[420];
     json_string(build, sizeof build, core_build ? core_build : "");
@@ -186,7 +197,12 @@ static FILE *create_utf8(const char *path) { return fopen(path, "wb"); }
 /* ---- snapshots: four frames saved as 24-bit BMP for a person to look at ----------------------- */
 
 static const char *snapshot_dir;
-static unsigned long snap_at[3];                              /* frame numbers of the 1 s, 4 s and 7 s pictures */
+#define SNAP_COUNT 6
+static const unsigned snap_secs[SNAP_COUNT] = {1, 3, 6, 9, 12, 15};
+static const char *const snap_name[SNAP_COUNT] = {"s1", "s3", "s6", "s9", "s12", "s15"};
+static unsigned long snap_at[SNAP_COUNT];                     /* 0-based frame numbers of those pictures */
+static long last_snap = -1;                                   /* frame number of the latest timed picture */
+static unsigned long stop_changes;                            /* stop early at a whole second after this many changes */
 static uint8_t *last_frame;                                   /* latest frame, packed, in the core's format */
 static unsigned last_w, last_h;
 
@@ -341,9 +357,11 @@ static void video_refresh(const void *data, unsigned width, unsigned height, siz
     last_hash = hash;
     have_last = 1;
     if (snapshot_dir) {
-        if (frames_run == snap_at[0]) write_bmp("s1", (const uint8_t *)data, width, height, pitch);
-        if (frames_run == snap_at[1]) write_bmp("s4", (const uint8_t *)data, width, height, pitch);
-        if (frames_run == snap_at[2]) write_bmp("s7", (const uint8_t *)data, width, height, pitch);
+        for (int k = 0; k < SNAP_COUNT; ++k)
+            if (frames_run == snap_at[k]) {
+                write_bmp(snap_name[k], (const uint8_t *)data, width, height, pitch);
+                last_snap = (long)frames_run;
+            }
         keep_frame(data, width, height, pitch);
     }
 }
@@ -373,6 +391,7 @@ static int run(int argc, char **argv) {
         else if (!strcmp(argv[i], "--save-dir")) save_dir = argv[i + 1];
         else if (!strcmp(argv[i], "--frames")) frames_wanted = atol(argv[i + 1]);
         else if (!strcmp(argv[i], "--snapshot")) snapshot_dir = argv[i + 1];
+        else if (!strcmp(argv[i], "--stop-at-changes")) stop_changes = (unsigned long)atol(argv[i + 1]);
         else if (!strcmp(argv[i], "--option") && !add_option(argv[i + 1])) {
             fprintf(stderr, "--option needs key=value (at most %d)\n", MAX_OPTIONS);
             return 2;
@@ -382,7 +401,7 @@ static int run(int argc, char **argv) {
 
     stage("core_init");
     lib_t lib = lib_open(core_path);
-    if (!lib) { finish("none", "core_init", 0, NULL); return 0; }       /* the core itself could not be loaded */
+    if (!lib) { finish("none", "core_init", 0, NULL); leave(); }       /* the core itself could not be loaded */
 
     void (*p_retro_set_environment)(retro_environment_t);
     void (*p_retro_set_video_refresh)(retro_video_refresh_t);
@@ -402,7 +421,7 @@ static int run(int argc, char **argv) {
     if (!p_retro_set_environment || !p_retro_init || !p_retro_load_game || !p_retro_run ||
         !p_retro_get_system_info || !p_retro_get_system_av_info || !p_retro_set_video_refresh) {
         finish("none", "core_init", 0, NULL);
-        return 0;
+        leave();
     }
 
     struct retro_system_info info;
@@ -423,7 +442,7 @@ static int run(int argc, char **argv) {
     void *buffer = NULL;
     if (!info.need_fullpath) {
         FILE *f = open_utf8(game_path);
-        if (!f) { finish("none", "load", 0, info.library_version); return 0; }   /* the file could not be read */
+        if (!f) { finish("none", "load", 0, info.library_version); leave(); }   /* the file could not be read */
         fseek(f, 0, SEEK_END);
         long size = ftell(f);
         fseek(f, 0, SEEK_SET);
@@ -431,44 +450,43 @@ static int run(int argc, char **argv) {
         if (!buffer || (size > 0 && fread(buffer, 1, (size_t)size, f) != (size_t)size)) {
             fclose(f);
             finish("none", "load", 0, info.library_version);
-            return 0;
+            leave();
         }
         fclose(f);
         game.data = buffer;
         game.size = (size_t)size;
     }
-    if (!p_retro_load_game(&game)) { finish("fails", "load", 0, info.library_version); return 0; }
+    if (!p_retro_load_game(&game)) { finish("fails", "load", 0, info.library_version); leave(); }
 
     struct retro_system_av_info av;
     memset(&av, 0, sizeof av);
     p_retro_get_system_av_info(&av);
     double fps = av.timing.fps > 1.0 && av.timing.fps < 1000.0 ? av.timing.fps : 60.0;
     const unsigned long total = (unsigned long)frames_wanted;
-    snap_at[0] = (unsigned long)fps - 1;                  /* 0-based: the 60th frame at 60 fps */
-    snap_at[1] = (unsigned long)(fps * 4) - 1;
-    snap_at[2] = (unsigned long)(fps * 7) - 1;
+    for (int k = 0; k < SNAP_COUNT; ++k)                  /* 0-based: the 60th frame at 60 fps for 1 s */
+        snap_at[k] = (unsigned long)(fps * snap_secs[k]) - 1;
+    const unsigned long second = (unsigned long)fps;
 
     stage("driver");
     for (frames_run = 0; frames_run < total; ++frames_run) {
         p_retro_run();
         if (frames_run == 0) stage("video");
+        /* A picture that clearly moves needs no more frames: stop at the end of that second. */
+        if (stop_changes && second && (frames_run + 1) % second == 0 && changes >= stop_changes) {
+            ++frames_run;
+            break;
+        }
     }
 
-    if (snapshot_dir && last_frame) {
+    /* The final frame is not saved again when the last timed picture already is that frame. */
+    if (snapshot_dir && last_frame && last_snap + 1 != (long)frames_run) {
         const unsigned bpp = pixel_format == RETRO_PIXEL_FORMAT_XRGB8888 ? 4 : 2;
         write_bmp("last", last_frame, last_w, last_h, (size_t)last_w * bpp);
     }
     /* The frames ran to the end. A core that loaded the game but said files are missing still refused it. */
     if (core_message[0]) finish("fails", "load", fps, info.library_version);
     else finish("ok", NULL, fps, info.library_version);
-    /* The core is not unloaded: some cores crash or hang on shutdown, and the process ends here anyway.
-     * On Windows ExitProcess would still run every loaded library's detach routine, so the process is
-     * terminated directly. */
-    fflush(stdout);
-#ifdef _WIN32
-    TerminateProcess(GetCurrentProcess(), 0);
-#endif
-    _Exit(0);
+    leave();
 }
 
 #ifdef _WIN32

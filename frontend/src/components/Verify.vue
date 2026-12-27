@@ -89,7 +89,10 @@ const rerunTested = () => {
 }
 const foldSrc = ref(false)
 const foldSet = ref(false)
-const runnableN = computed(() => st.value.rows.filter(runnable).length)
+// BIOS archives are not games: they stay out of every count and of the list.
+const games = computed(() => st.value.rows.filter(r => r.files !== 'bios'))
+const biosN = computed(() => st.value.rows.length - games.value.length)
+const runnableN = computed(() => games.value.filter(runnable).length)
 const cancel = () => api('/api/verify/cancel', {}).catch(() => {})
 const wrote = ref('')
 async function writeback() {
@@ -110,11 +113,11 @@ const match = (r, f) => f === 'all' ? true
   : f === 'fail' ? (r.verdict === 'fail' || (r.verdict !== 'ok' && ['missing', 'needs'].includes(r.files)))
   : f === 'review' ? !!r.review
   : f === 'ok' ? r.verdict === 'ok'
-  : f === 'unknown' ? ['unknown', 'bios'].includes(r.files) : true
-const counts = computed(() => Object.fromEntries(FILTERS.map(f => [f, st.value.rows.filter(r => match(r, f)).length])))
+  : f === 'unknown' ? r.files === 'unknown' && !r.verdict : true
+const counts = computed(() => Object.fromEntries(FILTERS.map(f => [f, games.value.filter(r => match(r, f)).length])))
 const shown = computed(() => {
   const q = query.value.trim().toLowerCase()
-  return st.value.rows.filter(r => match(r, filter.value) && (!q || r.file.toLowerCase().includes(q) || (r.set || '').includes(q)))
+  return games.value.filter(r => match(r, filter.value) && (!q || r.file.toLowerCase().includes(q) || (r.set || '').includes(q)))
 })
 const ROW = 28
 const flat = computed(() => {
@@ -170,6 +173,14 @@ const MARK = { ok: '✓', fail: '✗', fails: '✗', partial: '△' }
 const coreMarks = r => Object.entries(r.runs || {}).map(([c, x]) => (SHORT[c] || c) + ' ' + (MARK[x.human || x.auto] || '—')).join(' · ')
 const playCls = r => ({ ok: 'ok', partial: 'warn', fail: 'err' })[r.verdict] || 'mut'
 const headText = h => group.value === 'folder' ? (h === '.' ? t('v.root') : h) : t('vr.' + h)
+
+// The pictures worth showing: the first, one from the middle and the last one of those the runner saved.
+const SHOT_SECS = { s1: 1, s3: 3, s4: 4, s5: 5, s6: 6, s7: 7, s9: 9, s12: 12, s15: 15 }
+const shotNames = r => {
+  const all = Object.keys(SHOT_SECS).filter(n => r.shots.includes(n)).sort((a, b) => SHOT_SECS[a] - SHOT_SECS[b])
+  if (r.shots.includes('last') && !r.shots.includes('s7')) all.push('last')     // older runs saved the final frame twice
+  return all.length <= 3 ? all : [all[0], all[Math.floor(all.length / 2)], all[all.length - 1]]
+}
 
 // ---- detail card
 const detail = computed(() => st.value.rows.find(r => r.path === open.value))
@@ -275,7 +286,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         <template v-else>{{ t('v.export_none') }}</template>
         <span v-if="exported.skipped"> {{ t('v.export_skipped', { n: exported.skipped }) }}</span>
       </p>
-      <p class="hint" v-if="st.rows.length">{{ t('v.breakdown', { total: st.rows.length, run: runnableN, rest: st.rows.length - runnableN }) }}</p>
+      <p class="hint" v-if="st.rows.length">{{ t('v.breakdown', { total: games.length, bios: biosN, run: runnableN, rest: games.length - runnableN }) }}</p>
       <div class="row chips">
         <button v-for="f in FILTERS" :key="f" class="chip" :class="['c-' + f, { on: filter === f }]" @click="filter = f">{{ t('vfl.' + f) }} {{ counts[f] }}</button>
       </div>
@@ -312,16 +323,18 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
           <button class="x" :aria-label="t('about.close')" @click="open = ''">×</button>
         </div>
         <p class="hint">{{ detail.path }}</p>
-        <p class="hint" v-if="detail.missing.length">{{ t('v.missing_list', { list: detail.missing.join(', ') }) }}</p>
-        <p class="hint" v-if="detail.needs.length">{{ t('v.needs_tip', { list: detail.needs.join(', ') }) }}</p>
-        <p class="hint" v-if="(detail.deps || []).some(d => d.needed === 'maybe')">{{ t('v.deps_maybe', { list: detail.deps.filter(d => d.needed === 'maybe').map(d => d.name).join(', ') }) }}</p>
-        <p class="hint" v-for="c in detail.cores.filter(c => (detail.l3 || {})[c])" :key="'l3' + c">{{ l3text(detail, c) }}<span v-if="detail.l3[c].other_target"> {{ t('v.l3_other') }}</span></p>
         <div class="row" v-if="Object.keys(detail.runs).length > 1">
           <button v-for="c in Object.keys(detail.runs)" :key="c" class="chip" :class="{ on: openCore === c }" @click="openCore = c">{{ c }}</button>
         </div>
         <template v-if="run">
+          <div class="row">
+            <button :class="{ primary: run.human === 'ok' }" @click="confirm('ok')">{{ t('v.human_ok') }}</button>
+            <button :class="{ primary: run.human === 'partial' }" @click="confirm('partial')">{{ t('v.human_partial') }}</button>
+            <button :class="{ primary: run.human === 'fail' }" @click="confirm('fail')">{{ t('v.human_fail') }}</button>
+            <button v-if="run.human" @click="confirm('')">{{ t('v.human_clear') }}</button>
+          </div>
           <div class="shots">
-            <figure v-for="n in ['s1', 's4', 's5', 's7', 'last'].filter(n => run.shots.includes(n) && !(n === 'last' && run.shots.includes('s7')))" :key="n">
+            <figure v-for="n in shotNames(run)" :key="n">
               <img :src="shotUrl(n)" alt="" />
               <figcaption>{{ t('v.shot_' + n) }}</figcaption>
             </figure>
@@ -329,14 +342,12 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
           <p class="hint">{{ t('v.evidence', { core: openCore, auto: t('vr.run_' + run.auto), ms: run.first_frame_ms >= 0 ? run.first_frame_ms : '—', changes: run.changes, frames: run.frames }) }}<span v-if="run.fail_stage"> · {{ t('stage.' + run.fail_stage) }}</span> · {{ t('v.ev_' + (run.evidence || 'black')) }}</p>
           <p class="hint" v-if="!run.shots.length">{{ t('v.no_shot') }}</p>
           <p class="hint" v-if="run.reason">{{ run.reason }}</p>
-          <div class="row">
-            <button :class="{ primary: run.human === 'ok' }" @click="confirm('ok')">{{ t('v.human_ok') }}</button>
-            <button :class="{ primary: run.human === 'partial' }" @click="confirm('partial')">{{ t('v.human_partial') }}</button>
-            <button :class="{ primary: run.human === 'fail' }" @click="confirm('fail')">{{ t('v.human_fail') }}</button>
-            <button v-if="run.human" @click="confirm('')">{{ t('v.human_clear') }}</button>
-          </div>
         </template>
         <p class="hint" v-else>{{ t('v.not_run') }}</p>
+        <p class="hint" v-if="detail.missing.length">{{ t('v.missing_list', { list: detail.missing.join(', ') }) }}</p>
+        <p class="hint" v-if="detail.needs.length">{{ t('v.needs_tip', { list: detail.needs.join(', ') }) }}</p>
+        <p class="hint" v-if="(detail.deps || []).some(d => d.needed === 'maybe')">{{ t('v.deps_maybe', { list: detail.deps.filter(d => d.needed === 'maybe').map(d => d.name).join(', ') }) }}</p>
+        <p class="hint" v-for="c in detail.cores.filter(c => (detail.l3 || {})[c])" :key="'l3' + c">{{ l3text(detail, c) }}<span v-if="detail.l3[c].other_target"> {{ t('v.l3_other') }}</span></p>
       </div>
       </div>
 

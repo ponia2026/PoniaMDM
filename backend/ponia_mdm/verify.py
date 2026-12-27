@@ -118,8 +118,8 @@ def _row_from_answer(root, a):
     choice = a.get("core_choice") or {}
     if not best:
         files = "unknown"
-    elif best.get("bios"):
-        files = "bios"
+    elif best.get("bios") and (best.get("name_match") or best.get("confidence") == "certain"):
+        files = "bios"          # a game that carries bios files is also matched to the bios set, by content only
     elif best.get("confidence") == "certain":
         files = "complete"
     elif best.get("confidence") == "probable":
@@ -324,6 +324,23 @@ class Verifier:
         left = {}
         for p, _core in todo:
             left[p] = left.get(p, 0) + 1
+        by_name = {}                    # archive file name (lower case) -> paths of that name in the scanned tree
+        for q in self.rows:
+            by_name.setdefault(os.path.basename(q).lower(), []).append(q)
+
+        def parents_of(p):
+            """Archives of the sets this one needs that sit in another folder of the scanned tree."""
+            row = self.rows[p]
+            here = os.path.dirname(p)
+            top = row["folder"].split(os.sep)[0] if row["folder"] else ""
+            found = []
+            for name in {n for n in (row.get("needs") or []) + [d.get("name") for d in row.get("deps") or []] if n}:
+                key = name.lower() + ".zip"
+                if os.path.isfile(os.path.join(here, name + ".zip")) or key not in by_name:
+                    continue
+                same_top = [q for q in by_name[key] if self.rows[q]["folder"].split(os.sep)[0] == top]
+                found.append((same_top or by_name[key])[0])
+            return found
 
         def one(p, core):
             if self._cancel:
@@ -340,7 +357,9 @@ class Verifier:
 
                 def build(v):
                     auto, why = v.get("result", "none"), v.get("fail_stage") or ""
-                    if auto == "fails" and any(not _in_bios_dir(bios_dir, d.get("name")) for d in row.get("deps") or []):
+                    if auto == "fails" and any(not (_in_bios_dir(bios_dir, d.get("name"))
+                                                    or (d.get("name") or "").lower() + ".zip" in by_name)
+                                               for d in row.get("deps") or []):
                         # Dependencies (a bios or a parent) that are nowhere near the archive were not part of
                         # the setup: such a failure is not a result about the core (METADATA.md section 5).
                         auto, why = "none", "deps"
@@ -364,6 +383,9 @@ class Verifier:
 
         def work():
             l3.sync_bios(bios_dir)
+            for p in left:                      # parents kept in another folder are made visible to the cores
+                for src in parents_of(p):
+                    l3.link_into_system(src)
             with ThreadPoolExecutor(max_workers=PARALLEL_RUNS) as pool:
                 for f in [pool.submit(one, p, core) for p, core in todo]:
                     f.result()
