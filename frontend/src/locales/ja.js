@@ -100,6 +100,8 @@ export default {
   'v.cores_all': 'すべてのコア',
   'v.system': 'リスト',
   'v.system_auto': '自動',
+  'v.rerun': '実測済みの {n} 件を再実測',
+  'v.rerun_tip': '実測済みのファイルをもう一度実行します（BIOS フォルダを指定した後など）。',
   'v.bios': 'BIOS フォルダ',
   'v.bios_ph': '（任意）neogeo.zip などの BIOS と親セットのフォルダ',
   'v.bios_tip': '実測時にこのフォルダのファイルをコアに渡します。BIOS や親セットが別のフォルダにある場合はここで指定してください。',

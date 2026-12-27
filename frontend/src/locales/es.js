@@ -100,6 +100,8 @@ export default {
   'v.cores_all': 'todos los núcleos',
   'v.system': 'Lista',
   'v.system_auto': 'Automático',
+  'v.rerun': 'Repetir los {n} probados',
+  'v.rerun_tip': 'Vuelve a ejecutar los archivos ya probados, p. ej. tras elegir una carpeta BIOS.',
   'v.bios': 'Carpeta BIOS',
   'v.bios_ph': '(opcional) carpeta con neogeo.zip y otras BIOS o sets padre',
   'v.bios_tip': 'Los archivos de esta carpeta se entregan al núcleo en las pruebas reales. Si una BIOS o un set padre está en otra carpeta, indícala aquí.',

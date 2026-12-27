@@ -101,6 +101,8 @@ export default {
   'v.cores_all': '全部核心',
   'v.system': '清单',
   'v.system_auto': '自动判断',
+  'v.rerun': '重新实测已测过的 {n} 个',
+  'v.rerun_tip': '把已经实测过的文件再跑一次，例如刚指定 BIOS 文件夹之后。',
   'v.bios': 'BIOS 文件夹',
   'v.bios_ph': '（可选）存放 neogeo.zip 等 BIOS 与父集的文件夹',
   'v.bios_tip': '实测时会把这个文件夹里的文件交给核心。BIOS 或父集放在别的文件夹时，请在这里指定，否则会被误判成不能玩。',

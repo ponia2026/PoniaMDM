@@ -64,6 +64,9 @@ async function runPaths(paths) {
   catch (e) { err.value = errText(e) }
 }
 const runChosen = () => runPaths([...chosen.value])
+// Run again every file that was already run (e.g. after pointing to a BIOS folder).
+const tested = computed(() => st.value.rows.filter(r => runnable(r) && Object.keys(r.runs || {}).length))
+const rerunTested = () => runPaths(tested.value.map(r => r.path))
 const cancel = () => api('/api/verify/cancel', {}).catch(() => {})
 const wrote = ref('')
 async function writeback() {
@@ -203,6 +206,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
     <div class="row">
       <button class="primary" :disabled="!cfg.path || st.job.running || (!cfg.l2 && !cfg.l3)" @click="start">{{ t('v.start') }}</button>
       <button :disabled="!chosen.size || st.job.running || !st.runner" @click="runChosen">{{ t('v.run_chosen', { n: chosen.size }) }}</button>
+      <button :disabled="!tested.length || st.job.running || !st.runner" :title="t('v.rerun_tip')" @click="rerunTested">{{ t('v.rerun', { n: tested.length }) }}</button>
       <button v-if="st.job.running" class="stop" @click="cancel">{{ t('v.cancel') }}</button>
       <button :disabled="st.job.running || !st.plays.ok" :title="t('v.writeback_tip')" @click="writeback">{{ t('v.writeback') }}</button>
       <button :disabled="st.job.running || !ranAny" :title="t('v.export_tip')" @click="exportRuns">{{ t('v.export') }}</button>

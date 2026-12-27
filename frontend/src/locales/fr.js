@@ -100,6 +100,8 @@ export default {
   'v.cores_all': 'tous les cœurs',
   'v.system': 'Liste',
   'v.system_auto': 'Automatique',
+  'v.rerun': 'Relancer les {n} testés',
+  'v.rerun_tip': 'Relance les fichiers déjà testés, par ex. après avoir choisi un dossier BIOS.',
   'v.bios': 'Dossier BIOS',
   'v.bios_ph': '(facultatif) dossier avec neogeo.zip et autres BIOS ou sets parents',
   'v.bios_tip': 'Les fichiers de ce dossier sont transmis au cœur lors des tests réels. Si un BIOS ou un set parent est dans un autre dossier, indiquez-le ici.',

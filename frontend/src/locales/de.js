@@ -100,6 +100,8 @@ export default {
   'v.cores_all': 'alle Cores',
   'v.system': 'Liste',
   'v.system_auto': 'Automatisch',
+  'v.rerun': 'Die {n} getesteten erneut testen',
+  'v.rerun_tip': 'Führt bereits getestete Dateien noch einmal aus, z. B. nach Auswahl eines BIOS-Ordners.',
   'v.bios': 'BIOS-Ordner',
   'v.bios_ph': '(optional) Ordner mit neogeo.zip und weiteren BIOS- oder Parent-Sets',
   'v.bios_tip': 'Die Dateien dieses Ordners werden beim echten Testlauf an den Core übergeben. Liegt ein BIOS oder Parent-Set in einem anderen Ordner, geben Sie ihn hier an.',

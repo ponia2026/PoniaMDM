@@ -114,6 +114,8 @@ export default {
   'v.cores_all': '全部核心',
   'v.system': '清單',
   'v.system_auto': '自動判斷',
+  'v.rerun': '重新實測已測過的 {n} 個',
+  'v.rerun_tip': '把已經實測過的檔案再跑一次，例如剛指定 BIOS 資料夾之後。',
   'v.bios': 'BIOS 資料夾',
   'v.bios_ph': '（選填）放 neogeo.zip 等 BIOS 與父組的資料夾',
   'v.bios_tip': '實測時會把這個資料夾的檔案交給核心。BIOS 或父組放在別的資料夾時，請在這裡指定，否則會被誤判成不能玩。',
