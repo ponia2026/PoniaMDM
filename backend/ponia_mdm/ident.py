@@ -53,9 +53,11 @@ def version():
     """The tool's version line ("poniaident 1.0.0-rc4"), or "" when it is missing."""
     try:
         proc = subprocess.run([exe_path(), "--version"], timeout=10, **_popen_kwargs())
-        return proc.stdout.decode("utf-8", errors="replace").strip()
+        line = proc.stdout.decode("utf-8", errors="replace").strip()
     except (OSError, subprocess.TimeoutExpired):
         return ""
+    # Show the product name in its proper spelling.
+    return "PoniaIdent" + line[len("poniaident"):] if line.lower().startswith("poniaident") else line
 
 
 def pack_date():

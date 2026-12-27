@@ -183,13 +183,13 @@ class Verifier:
                     "rows": rows}
 
     # ---- jobs ----
-    def _start(self, kind, total, target):
+    def _start(self, kind, total, target, files=0):
         with self._lock:
             if self.job["running"]:
                 return False
             self._cancel = False
             self.job = {"kind": kind, "running": True, "done": 0, "total": total, "current": "", "error": "",
-                        "started": time.time()}
+                        "started": time.time(), "files": files, "files_done": 0}
         self._thread = threading.Thread(target=self._wrap, args=(target,), daemon=True)
         self._thread.start()
         return True
@@ -241,8 +241,16 @@ class Verifier:
             row = self.rows.get(p)
             if not row or not row["cores"] or row["files"] == "bios":
                 continue
+            if all_cores and row.get("verdict") == "ok":
+                continue                    # already known to play: nothing left to find out
             for core in (row["cores"] if all_cores else row["cores"][:1]):
+                old = (row.get("runs") or {}).get(core)
+                if all_cores and old and old.get("auto") in ("ok", "fails"):
+                    continue                # this core was already tried on this file
                 todo.append((p, core))
+        left = {}
+        for p, _core in todo:
+            left[p] = left.get(p, 0) + 1
 
         def one(p, core):
             if self._cancel:
@@ -273,13 +281,16 @@ class Verifier:
                     row["runs"][core] = run
                     _refresh(row)
                     self.job["done"] += 1
+                    left[p] -= 1
+                    if not left[p]:
+                        self.job["files_done"] += 1
 
         def work():
             l3.sync_bios(bios_dir)
             with ThreadPoolExecutor(max_workers=PARALLEL_RUNS) as pool:
                 for f in [pool.submit(one, p, core) for p, core in todo]:
                     f.result()
-        return self._start("run", len(todo), work)
+        return self._start("run", len(todo), work, files=len(left))
 
     def confirm(self, path, core, verdict):
         """A person's look at one run ("ok" plays, "partial" stuck on a start screen, "fail" does not play,

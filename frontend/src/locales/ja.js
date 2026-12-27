@@ -118,6 +118,8 @@ export default {
   'v.cores_have': '使えるコア：{list}',
   'v.scanning': '検査中：{n} 本済み（{file}）',
   'v.running': 'テスト中：{n}／{total}（{what}）',
+  'v.running2': 'テスト中：ファイル {f}／{ft}　コア実行 {n}／{total}（{what}）',
+  'v.rerun_ask': 'すべてのコアで再テストしますか？すでに動作確認済みのファイルはスキップします。\nキャンセルすると現在の設定のままです。',
   'vfl.all': 'すべて',
   'vfl.fail': '動かない',
   'vfl.review': '要確認',

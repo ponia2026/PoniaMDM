@@ -109,6 +109,28 @@ def test_failure_with_missing_dependencies_is_no_run(isolated, monkeypatch):
     assert run["auto"] == "none" and run["fail_stage"] == "deps" and v.rows[p]["verdict"] == ""
 
 
+def test_second_round_skips_playable_files_and_tried_cores(isolated, monkeypatch):
+    calls = []
+
+    def fake(core, path, **kw):
+        calls.append((os.path.basename(path), core))
+        return {"result": "fails", "fail_stage": "load", "evidence": "black", "frames": 0}
+    monkeypatch.setattr(l3, "run_core", fake)
+    v = verify.Verifier()
+    v.root = str(isolated)
+    good, bad = str(isolated / "good.zip"), str(isolated / "bad.zip")
+    for p in (good, bad):
+        v.rows[p] = verify._row_from_answer(str(isolated), answer(p))
+    v.rows[good]["runs"]["fbneo"] = {"auto": "ok", "human": ""}
+    v.rows[bad]["runs"]["fbneo"] = {"auto": "fails", "human": ""}
+    for p in (good, bad):
+        verify._refresh(v.rows[p])
+    assert v.run([good, bad], all_cores=True)
+    wait(v)
+    assert calls == [("bad.zip", "mame2003_plus")]            # good plays; fbneo was already tried on bad
+    assert v.job["files"] == 1 and v.job["files_done"] == 1 and v.job["total"] == 1
+
+
 def test_resolution_order_l3_and_dependencies():
     a = answer("r/mslug.zip")
     a["resolution"] = {"confidence": "high", "options": [

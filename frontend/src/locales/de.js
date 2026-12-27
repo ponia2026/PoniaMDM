@@ -118,6 +118,8 @@ export default {
   'v.cores_have': 'Verfügbare Cores: {list}',
   'v.scanning': 'Prüfe: {n} erledigt ({file})',
   'v.running': 'Teste {n} von {total} ({what})',
+  'v.running2': 'Teste Datei {f} von {ft} · Kernlauf {n} von {total} ({what})',
+  'v.rerun_ask': 'Mit allen Kernen erneut testen? Bereits spielbare Dateien werden übersprungen.\nAbbrechen behält die aktuelle Einstellung.',
   'vfl.all': 'Alle',
   'vfl.fail': 'Läuft nicht',
   'vfl.review': 'Zu prüfen',

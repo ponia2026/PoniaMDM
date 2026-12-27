@@ -118,6 +118,8 @@ export default {
   'v.cores_have': 'Cores available: {list}',
   'v.scanning': 'Checking: {n} done ({file})',
   'v.running': 'Testing {n} of {total} ({what})',
+  'v.running2': 'Testing file {f} of {ft} · core run {n} of {total} ({what})',
+  'v.rerun_ask': 'Re-test with all cores? Files already confirmed playable are skipped.\nCancel keeps the current setting.',
   'vfl.all': 'All',
   'vfl.fail': 'Won’t run',
   'vfl.review': 'To review',

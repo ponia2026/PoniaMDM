@@ -118,6 +118,8 @@ export default {
   'v.cores_have': 'Cœurs disponibles : {list}',
   'v.scanning': 'Vérification : {n} faits ({file})',
   'v.running': 'Test {n} sur {total} ({what})',
+  'v.running2': 'Test du fichier {f} sur {ft} · exécution {n} sur {total} ({what})',
+  'v.rerun_ask': 'Refaire le test avec tous les cœurs ? Les fichiers déjà jouables sont ignorés.\nAnnuler garde le réglage actuel.',
   'vfl.all': 'Tous',
   'vfl.fail': 'Ne marche pas',
   'vfl.review': 'À vérifier',

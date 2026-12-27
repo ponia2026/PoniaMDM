@@ -75,14 +75,18 @@ async function runDefault() {
   if (paths.length) await runPaths(paths)
 }
 async function runPaths(paths) {
-  err.value = ''
+  err.value = ''; exported.value = null; wrote.value = ''
   try { await api('/api/verify/run', { paths, all_cores: props.cfg.cores === 'all', bios_dir: props.cfg.bios || '' }); load() }
   catch (e) { err.value = errText(e) }
 }
 const runChosen = () => runPaths([...chosen.value])
 // Run again every file that was already run (e.g. after pointing to a BIOS folder).
 const tested = computed(() => st.value.rows.filter(r => runnable(r) && Object.keys(r.runs || {}).length))
-const rerunTested = () => runPaths(tested.value.map(r => r.path))
+const rerunTested = () => {
+  // A second round is where the other cores are worth trying (files already known to play are skipped).
+  if (props.cfg.cores !== 'all' && window.confirm(t('v.rerun_ask'))) props.cfg.cores = 'all'
+  return runPaths(tested.value.map(r => r.path))
+}
 // The number on the button is only refreshed when no job is running.
 const testedN = ref(0)
 watch(() => [st.value.job.running, st.value.rows], () => { if (!st.value.job.running) testedN.value = tested.value.length }, { immediate: true })
@@ -146,6 +150,10 @@ const playText = r => {
   const good = Object.entries(r.runs).filter(([, x]) => (x.human || x.auto) === 'ok').map(([c]) => c)
   return r.verdict === 'ok' ? t('vp.ok', { core: good[0] }) : t('vr.' + r.verdict)
 }
+// One mark per core that was run, so every core's result is visible next to the verdict.
+const SHORT = { mame2003_plus: '2003+', mame2010: '2010', mamearcade: 'arcade' }
+const MARK = { ok: '✓', fail: '✗', fails: '✗', partial: '△' }
+const coreMarks = r => Object.entries(r.runs || {}).map(([c, x]) => (SHORT[c] || c) + ' ' + (MARK[x.human || x.auto] || '—')).join(' · ')
 const playCls = r => ({ ok: 'ok', partial: 'warn', fail: 'err' })[r.verdict] || 'mut'
 const headText = h => group.value === 'folder' ? (h === '.' ? t('v.root') : h) : t('vr.' + h)
 
@@ -189,7 +197,8 @@ const dotState = computed(() => !st.value.rows.length ? 'unset' : st.value.rows.
 const progress = computed(() => {
   const j = st.value.job
   if (!j.running) return ''
-  return j.kind === 'scan' ? t('v.scanning', { n: j.done, file: j.current }) : t('v.running', { n: j.done + 1, total: j.total, what: j.current })
+  if (j.kind === 'scan') return t('v.scanning', { n: j.done, file: j.current })
+  return t('v.running2', { f: Math.min(j.files_done + 1, j.files), ft: j.files, n: Math.min(j.done + 1, j.total), total: j.total, what: j.current })
 })
 
 onMounted(async () => {
@@ -261,6 +270,8 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         <select v-model="group"><option value="folder">{{ t('v.group_folder') }}</option><option value="verdict">{{ t('v.group_verdict') }}</option><option value="none">{{ t('v.group_none') }}</option></select>
         <button @click="chooseShown">{{ t('v.choose_shown') }}</button>
       </div>
+      <div class="vsplit" :class="{ two: !!detail }">
+      <div class="vleft">
       <div class="vlist box tall" ref="listEl" @scroll="onScroll">
         <div class="vhead"><span></span><span>{{ t('col.file') }}</span><span>{{ t('v.col_files') }}</span><span>{{ t('v.col_cores') }}</span><span>{{ t('v.col_play') }}</span></div>
         <div :style="{ height: flat.length * ROW + 'px', position: 'relative' }">
@@ -272,13 +283,14 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
                 <span class="file" :title="it.row.path">{{ it.row.file }}<span class="mut" v-if="it.row.set && it.row.set + '.zip' !== it.row.file.toLowerCase()"> · {{ it.row.set }}</span></span>
                 <span :class="filesCls(it.row)">{{ filesText(it.row) }}</span>
                 <span class="mut" :title="it.row.cores.join(' · ')"><template v-for="(c, ci) in it.row.cores" :key="c"><template v-if="ci"> · </template><span :class="'l3-' + l3mark(it.row, c)" :title="l3text(it.row, c)">{{ c }}<template v-if="l3mark(it.row, c) === 'good'"> ✓</template><template v-else-if="l3mark(it.row, c) === 'bad'"> ✗</template></span></template><template v-if="!it.row.cores.length">—</template></span>
-                <span :class="playCls(it.row)" :title="playText(it.row)">{{ playText(it.row) }}<span v-if="reviewed(it.row)"> ✓</span></span>
+                <span :class="playCls(it.row)" :title="playText(it.row) + ' · ' + coreMarks(it.row)">{{ playText(it.row) }}<span v-if="reviewed(it.row)"> ✓</span><span class="mut" v-if="Object.keys(it.row.runs || {}).length > 1"> ({{ coreMarks(it.row) }})</span></span>
               </div>
             </template>
           </div>
         </div>
       </div>
       <p class="hint">{{ t('v.shown', { n: shown.length, total: st.rows.length }) }}</p>
+      </div>
 
       <div class="detail box" v-if="detail">
         <div class="row between">
@@ -312,6 +324,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         </template>
         <p class="hint" v-else>{{ t('v.not_run') }}</p>
       </div>
+      </div>
 
     </div>
   </section>
@@ -329,14 +342,17 @@ button.stop:hover:not(:disabled) { background:var(--err); color:#fff; filter:bri
 .chip { height:24px; border-radius:12px; padding:0 10px; font-size:12px }
 .chip.on { border-color:var(--acc); color:var(--acc); background:var(--sel) }
 .vlist, .vlist.box.tall { flex:1 0 240px; min-height:240px; overflow-x:hidden; overflow-y:auto; position:relative }
-.vhead, .vrow { display:grid; grid-template-columns:26px minmax(0,1.3fr) minmax(0,0.7fr) minmax(0,1.9fr) minmax(0,1fr); align-items:center; gap:6px; padding:0 8px; height:28px }
+.vhead, .vrow { display:grid; grid-template-columns:26px minmax(0,1.2fr) minmax(0,0.7fr) minmax(0,1.5fr) minmax(0,1.6fr); align-items:center; gap:6px; padding:0 8px; height:28px }
 .vhead { position:sticky; top:0; z-index:1; background:var(--card); border-bottom:1px solid var(--line); font-weight:600 }
 .vrow { border-bottom:1px solid var(--line); cursor:pointer }
 .vrow:hover, .vrow.sel { background:var(--sel) }
 .vrow > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .vgroup { height:28px; line-height:28px; padding:0 10px; background:var(--bg); color:var(--mut); font-size:12px; border-bottom:1px solid var(--line) }
 .ok { color:var(--ok) } .warn { color:var(--off) } .err { color:var(--err) } .mut { color:var(--mut) }
-.detail { margin-top:8px }
+.vsplit { display:flex; gap:10px; flex:1 0 360px; min-height:360px }
+.vleft { flex:1 1 0; min-width:0; display:flex; flex-direction:column }
+.vsplit.two .vleft { flex:1 1 52% }
+.vsplit .detail { flex:0 0 46%; min-width:0; margin-top:0; overflow-y:auto }
 .between { justify-content:space-between }
 .shots { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin:6px 0 }
 .shots figure { margin:0 }

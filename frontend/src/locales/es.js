@@ -118,6 +118,8 @@ export default {
   'v.cores_have': 'Núcleos disponibles: {list}',
   'v.scanning': 'Comprobando: {n} hechos ({file})',
   'v.running': 'Probando {n} de {total} ({what})',
+  'v.running2': 'Probando archivo {f} de {ft} · ejecución {n} de {total} ({what})',
+  'v.rerun_ask': '¿Volver a probar con todos los núcleos? Los archivos ya jugables se omiten.\nCancelar mantiene el ajuste actual.',
   'vfl.all': 'Todos',
   'vfl.fail': 'No funciona',
   'vfl.review': 'Por revisar',

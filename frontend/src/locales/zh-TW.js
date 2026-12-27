@@ -132,6 +132,8 @@ export default {
   'v.cores_have': '可用核心：{list}',
   'v.scanning': '檢查中：已看 {n} 個（{file}）',
   'v.running': '實測中：第 {n}／{total} 個（{what}）',
+  'v.running2': '實測中：第 {f}／{ft} 個檔案　核心實跑 {n}／{total}（{what}）',
+  'v.rerun_ask': '要改用「全部核心」重新實測嗎？已確定能玩的會略過。\n按「取消」則維持目前的設定。',
   'vfl.all': '全部',
   'vfl.fail': '不能玩',
   'vfl.review': '待人工確認',

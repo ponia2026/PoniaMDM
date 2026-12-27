@@ -118,6 +118,8 @@ export default {
   'v.cores_have': 'Núcleos disponíveis: {list}',
   'v.scanning': 'A verificar: {n} feitos ({file})',
   'v.running': 'A testar {n} de {total} ({what})',
+  'v.running2': 'A testar ficheiro {f} de {ft} · execução {n} de {total} ({what})',
+  'v.rerun_ask': 'Testar de novo com todos os núcleos? Os ficheiros já jogáveis são ignorados.\nCancelar mantém a definição atual.',
   'vfl.all': 'Todos',
   'vfl.fail': 'Não funciona',
   'vfl.review': 'Por rever',
