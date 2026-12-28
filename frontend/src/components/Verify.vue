@@ -348,17 +348,18 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         <div class="row" v-if="Object.keys(detail.runs).length > 1">
           <button v-for="c in Object.keys(detail.runs)" :key="c" class="chip" :class="{ on: openCore === c }" @click="openCore = c">{{ c }}</button>
         </div>
-        <div class="row" v-if="detail.cores.length">
-          <select v-model="playCore"><option v-for="c in detail.cores" :key="c" :value="c">{{ c }}</option></select>
-          <button :title="t('v.play_tip')" @click="playGame">▶ {{ t('v.play') }}</button>
-        </div>
-        <template v-if="run">
-          <div class="row">
+        <div class="row wrap" v-if="detail.cores.length || run">
+          <template v-if="detail.cores.length">
+            <select v-model="playCore"><option v-for="c in detail.cores" :key="c" :value="c">{{ c }}</option></select>
+            <button :title="t('v.play_tip')" @click="playGame">▶ {{ t('v.play') }}</button>
+          </template>
+          <template v-if="run">
             <button :class="{ primary: run.human === 'ok' }" @click="confirm('ok')">{{ t('v.human_ok') }}</button>
-            <button :class="{ primary: run.human === 'partial' }" @click="confirm('partial')">{{ t('v.human_partial') }}</button>
             <button :class="{ primary: run.human === 'fail' }" @click="confirm('fail')">{{ t('v.human_fail') }}</button>
             <button v-if="run.human" @click="confirm('')">{{ t('v.human_clear') }}</button>
-          </div>
+          </template>
+        </div>
+        <template v-if="run">
           <div class="shots">
             <figure v-for="n in shotNames(run)" :key="n">
               <img :src="shotUrl(n)" alt="" />
