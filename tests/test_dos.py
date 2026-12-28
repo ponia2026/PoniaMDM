@@ -65,3 +65,24 @@ def test_overwrite_replaces_foreign_metadata(tmp_path):
     done = write_inplace([e], overwrite=True)
     assert done["folders"][str(tmp_path)] == 1 and not done["warnings"]
     assert (tmp_path / "metadata.ponia.txt.bak").exists()
+
+
+def test_overwrite_keeps_what_the_old_file_knew(tmp_path):
+    from ponia_mdm.writer import Entry, write_inplace
+    t = tmp_path / "metadata.ponia.txt"
+    t.write_text("collection: DOS\n\ngame: Rick Dangerous\nfile: RD.zip\ndeveloper: Core Design\nrelease: 1989\n", encoding="utf-8")
+    e = Entry(platform="DOS", hack=False, title="RD", file="RD.zip", base_dir=str(tmp_path), src=str(tmp_path / "RD.zip"))
+    write_inplace([e], overwrite=True)
+    text = t.read_text(encoding="utf-8")
+    assert "game: Rick Dangerous" in text and "developer: Core Design" in text and "release: 1989" in text
+
+
+def test_hand_made_file_with_ponia_header_keeps_its_descriptions(tmp_path):
+    from ponia_mdm import ponia_rules
+    from ponia_mdm.writer import Entry, write_inplace
+    t = tmp_path / "metadata.ponia.txt"
+    t.write_text(ponia_rules.HEADER + "\ncollection: DOS\n\ngame: Rick Dangerous\nfile: RD.zip\ndeveloper: Core Design\n",
+                 encoding="utf-8")
+    e = Entry(platform="DOS", hack=False, title="RD", file="RD.zip", base_dir=str(tmp_path), src=str(tmp_path / "RD.zip"))
+    write_inplace([e])
+    assert "game: Rick Dangerous" in t.read_text(encoding="utf-8")

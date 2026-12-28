@@ -6,7 +6,7 @@ import shutil
 from dataclasses import dataclass, field
 
 from . import metafile, platforms as P, ponia_rules, zh
-from .inplace import apply_kept, is_ours, kept_fields
+from .inplace import apply_kept, is_ours, kept_fields, written_by_us
 
 
 @dataclass
@@ -95,6 +95,22 @@ def set_runs(target, games):
     return n
 
 
+def _foreign_games(target):
+    """{file: {key: value}} of the games in a metadata file someone else wrote: what is worth keeping
+    when it is replaced (the title and the descriptive fields)."""
+    try:
+        with open(target, encoding="utf-8-sig") as f:
+            sections = metafile.parse(f.read())
+    except OSError:
+        return {}
+    out = {}
+    for kind, pairs in sections:
+        d = dict(pairs)
+        if kind == "game" and d.get("file"):
+            out[d["file"]] = d
+    return out
+
+
 def write_inplace(entries, trad=False, mode="folder-scan", overwrite=False):
     """One metadata.ponia.txt per folder.
 
@@ -122,7 +138,10 @@ def write_inplace(entries, trad=False, mode="folder-scan", overwrite=False):
             if not os.path.exists(backup):
                 shutil.copyfile(target, backup)
             kept = {}
+            old = _foreign_games(target)
         else:
+            # A file with the Ponia header but no generator line may be hand-made: its descriptions are kept too.
+            old = _foreign_games(target) if os.path.exists(target) and not written_by_us(target) else {}
             kept = kept_fields(target)
         groups = {}
         for e in es:
@@ -141,8 +160,9 @@ def write_inplace(entries, trad=False, mode="folder-scan", overwrite=False):
                     report["warnings"].append({"kind": "DUPLICATE", "folder": d, "file": e.file})
                     continue
                 seen.add(e.file)
-                pairs = [("game", e.title), ("file", e.file)]
-                have = dict(e.pairs)
+                prev = old.get(e.file, {})
+                pairs = [("game", prev.get("game") or e.title), ("file", e.file)]
+                have = {**{k: prev[k] for k in ORDER if prev.get(k)}, **dict(e.pairs)}
                 pairs += [(k, have[k]) for k in ORDER if have.get(k)]
                 if plat in P.PLATFORMS:
                     pairs.append(("x-system", P.PLATFORMS[plat].get("merged") or plat.lower()))

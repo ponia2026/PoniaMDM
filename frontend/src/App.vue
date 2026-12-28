@@ -315,7 +315,7 @@ onMounted(async () => {
         <div class="scroll">
         <div class="row"><span class="pill" :class="pill.cls">{{ pill.text }}</span></div>
         <p class="line" v-for="(l, i) in statusLines" :key="i">{{ l }}</p>
-        <div class="row" v-if="r && r.kind === 'ok'">
+        <div class="row" v-if="r && r.kind === 'ok' && !(r.data && r.data.stats && r.data.stats.arcade === 0)">
           <span class="hint">{{ t('st.check_arcade_hint') }}</span>
           <button @click="goVerify">{{ t('st.check_arcade') }}</button>
         </div>

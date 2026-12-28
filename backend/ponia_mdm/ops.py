@@ -79,7 +79,8 @@ def convert(source, path, trad=False, engine="MAME", overrides=None, overwrite=F
     items = [{"src": e.src, "file": e.file, "title": e.title, "platform": e.platform, "hack": e.hack,
               "conf": e.conf, "reason": e.reason, "notes": e.notes}
              for e in entries if needs_check(e)]
-    stats = {"folders": len(rep["folders"]), "games": sum(rep["folders"].values()),
+    arcade = sum(1 for e in entries if str(P.PLATFORMS.get(e.platform, {}).get("collection", "")).startswith("Arcade"))
+    stats = {"arcade": arcade, "folders": len(rep["folders"]), "games": sum(rep["folders"].values()),
              "skipped": sum(1 for w in rep["warnings"] if w["kind"] == "EXISTING"), "warnings": len(notes)}
     return {"stats": stats, "notes": notes, "items": items[:MAX_ITEMS], "more": max(0, len(items) - MAX_ITEMS)}
 
