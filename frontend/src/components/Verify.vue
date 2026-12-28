@@ -84,7 +84,7 @@ const runChosen = () => runPaths([...chosen.value])
 const rerunRows = computed(() => st.value.rows.filter(r => runnable(r) && r.verdict !== 'ok'))
 const rerunTested = () => {
   // A second round is where the other cores are worth trying (files already known to play are skipped).
-  if (props.cfg.cores !== 'all' && window.confirm(t('v.rerun_ask'))) props.cfg.cores = 'all'
+  props.cfg.cores = 'all'
   return runPaths(rerunRows.value.map(r => r.path))
 }
 const foldSrc = ref(false)
@@ -307,7 +307,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         <template v-else>{{ t('v.export_none') }}</template>
         <span v-if="exported.skipped"> {{ t('v.export_skipped', { n: exported.skipped }) }}</span>
       </p>
-      <p class="hint" v-if="st.rows.length">{{ t('v.breakdown', { total: games.length, bios: biosN, run: runnableN, rest: games.length - runnableN }) }}</p>
+      <p class="hint" v-if="st.rows.length">{{ t('v.breakdown', { total: games.length, bios: biosN, run: runnableN, rest: games.length - runnableN }) }}<template v-if="st.ignored"> {{ t('v.ignored', { n: st.ignored }) }}</template></p>
       <div class="row chips">
         <button v-for="f in FILTERS" :key="f" class="chip" :class="['c-' + f, { on: filter === f }]" @click="filter = f">{{ t('vfl.' + f) }} {{ counts[f] }}</button>
       </div>

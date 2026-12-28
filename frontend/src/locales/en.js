@@ -112,6 +112,7 @@ export default {
   'v.fold_show': 'show',
   'v.fold_hide': 'hide',
   'v.breakdown': '{total} files ({bios} BIOS files not counted): {run} can be run (including ones whose content is not recognised, run with the core the folder declares); the other {rest} have no usable core and are not run.',
+  'v.ignored': '{n} more files in bios or other platform folders (such as snes, famicom) were left out.',
   'v.bios': 'BIOS folder',
   'v.bios_ph': '(optional) folder with neogeo.zip and other BIOS or parent sets',
   'v.bios_tip': 'The files of this folder are handed to the core for the real runs. If a BIOS or parent set lives in another folder, point to it here, or games may be reported as not playable by mistake.',

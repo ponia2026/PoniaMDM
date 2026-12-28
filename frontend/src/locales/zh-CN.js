@@ -118,6 +118,7 @@ export default {
   'v.fold_show': '展开',
   'v.fold_hide': '收起',
   'v.breakdown': '共 {total} 个（另有 {bios} 个 BIOS 不列入）：可实测 {run} 个（含内容认不出、只靠文件夹声明核心的），其余 {rest} 个没有可用核心，不会实测。',
+  'v.ignored': '另有 {n} 个在 bios 或其他平台文件夹（例如 snes、famicom）的文件已略过。',
   'v.bios': 'BIOS 文件夹',
   'v.bios_ph': '（可选）存放 neogeo.zip 等 BIOS 与父集的文件夹',
   'v.bios_tip': '实测时会把这个文件夹里的文件交给核心。BIOS 或父集放在别的文件夹时，请在这里指定，否则会被误判成不能玩。',

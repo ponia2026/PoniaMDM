@@ -112,6 +112,7 @@ export default {
   'v.fold_show': 'mostrar',
   'v.fold_hide': 'ocultar',
   'v.breakdown': '{total} arquivos ({bios} BIOS não contados): {run} podem ser testados (incluindo os de conteúdo não reconhecido, com o núcleo declarado pela pasta); os outros {rest} não têm núcleo e não são testados.',
+  'v.ignored': 'Mais {n} arquivos em pastas de bios ou de outras plataformas (como snes, famicom) foram ignorados.',
   'v.bios': 'Pasta BIOS',
   'v.bios_ph': '(opcional) pasta com neogeo.zip e outras BIOS ou sets pai',
   'v.bios_tip': 'Os arquivos desta pasta são entregues ao núcleo nos testes reais. Se uma BIOS ou set pai estiver em outra pasta, indique-a aqui.',

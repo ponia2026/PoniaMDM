@@ -112,6 +112,7 @@ export default {
   'v.fold_show': 'mostrar',
   'v.fold_hide': 'ocultar',
   'v.breakdown': '{total} archivos (sin contar {bios} BIOS): {run} se pueden probar (incluidos los de contenido no reconocido, con el núcleo que declara la carpeta); los otros {rest} no tienen núcleo y no se prueban.',
+  'v.ignored': 'Se omitieron {n} archivos más en carpetas de bios o de otras plataformas (como snes, famicom).',
   'v.bios': 'Carpeta BIOS',
   'v.bios_ph': '(opcional) carpeta con neogeo.zip y otras BIOS o sets padre',
   'v.bios_tip': 'Los archivos de esta carpeta se entregan al núcleo en las pruebas reales. Si una BIOS o un set padre está en otra carpeta, indícala aquí.',

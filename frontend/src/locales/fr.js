@@ -112,6 +112,7 @@ export default {
   'v.fold_show': 'afficher',
   'v.fold_hide': 'masquer',
   'v.breakdown': '{total} fichiers ({bios} BIOS non comptés) : {run} peuvent être testés (y compris ceux au contenu non reconnu, avec le cœur déclaré par le dossier) ; les {rest} autres sont sans cœur utilisable et ne sont pas testés.',
+  'v.ignored': '{n} autres fichiers situés dans des dossiers bios ou d’autres plateformes (snes, famicom…) ont été ignorés.',
   'v.bios': 'Dossier BIOS',
   'v.bios_ph': '(facultatif) dossier avec neogeo.zip et autres BIOS ou sets parents',
   'v.bios_tip': 'Les fichiers de ce dossier sont transmis au cœur lors des tests réels. Si un BIOS ou un set parent est dans un autre dossier, indiquez-le ici.',

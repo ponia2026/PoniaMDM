@@ -144,3 +144,10 @@ def test_incomplete_for_is_read_from_the_dependencies():
                            "incomplete_for": {"fbneo": ["ddp3_bios.u37"], "mame": []}}]}
     row = verify._row_from_answer("", a)
     assert row["incomplete"] == {"fbneo": {"pgm": ["ddp3_bios.u37"]}}
+
+
+def test_bios_and_other_platform_folders_are_not_arcade():
+    assert verify._not_arcade_folder("bios") and verify._not_arcade_folder("bios/mame/samples".replace("/", __import__("os").sep))
+    assert verify._not_arcade_folder("snes") and verify._not_arcade_folder("famicom")
+    for ok in ("", "arcade", "mame", "fbneo", "pgm2", "FBNEO ACT hack", "MAME FLY V"):
+        assert not verify._not_arcade_folder(ok), ok

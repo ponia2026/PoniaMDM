@@ -30,7 +30,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import ident, l3, writer
+from . import ident, l3, platforms as P, writer
 
 FILES_ORDER = ("complete", "missing", "needs", "unknown", "bios")
 VERDICTS = ("ok", "partial", "fail")
@@ -244,9 +244,27 @@ def _refresh(row):
                                      for r in runs)
 
 
+# Folder names that never hold games of the arcade check (bios sets, samples, artwork).
+NOT_GAME_DIRS = {"bios", "samples", "artwork", "artworks", "hash", "hi", "nvram"}
+
+
+def _not_arcade_folder(folder):
+    """True when a folder of the scanned tree is a bios folder or belongs to another platform (snes, famicom ...)."""
+    for part in (folder or "").split(os.sep):
+        if not part:
+            continue
+        if part.lower() in NOT_GAME_DIRS:
+            return True
+        plat = P.platform_from_folder(part)
+        if plat and not str(P.PLATFORMS.get(plat, {}).get("collection", "")).startswith("Arcade"):
+            return True
+    return False
+
+
 class Verifier:
     def __init__(self):
         self._lock = threading.Lock()
+        self.ignored = 0
         self.root = ""
         self.rows = {}
         self.job = {"kind": "", "running": False, "done": 0, "total": 0, "current": "", "error": ""}
@@ -294,7 +312,7 @@ class Verifier:
                 plays[r.get("verdict") or "untested"] += 1
                 if r.get("review"):
                     plays["review"] += 1
-            return {"root": self.root, "job": dict(self.job), "files": counts, "plays": plays,
+            return {"root": self.root, "job": dict(self.job), "files": counts, "plays": plays, "ignored": self.ignored,
                     "ident": ident.available(), "runner": os.path.isfile(l3.runner_path()),
                     "cores": [c for c in l3.CORES if c != "mamearcade_full" and os.path.isfile(l3.core_path(c))],
                     "rows": rows}
@@ -329,10 +347,15 @@ class Verifier:
 
         def work():
             found = {}
+            self.ignored = 0
 
             def line(o):
                 if o.get("type") == "archive":
                     row = _row_from_answer(root, o)
+                    if _not_arcade_folder(row["folder"]):
+                        with self._lock:
+                            self.ignored += 1
+                        return
                     old = self.rows.get(row["path"])
                     if old and old.get("l3_key") == row["l3_key"]:
                         row["runs"] = old.get("runs", {})
