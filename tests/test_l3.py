@@ -72,3 +72,15 @@ def test_runs_csv_format(isolated):
 def test_missing_game_file_is_no_run(isolated, monkeypatch):
     fake_runner(isolated, monkeypatch, "print(" + repr('{"result":"ok"}') + ")")
     assert l3.run_core("fbneo", str(isolated / "gone.zip")) == {"result": "none", "fail_stage": "game_missing"}
+
+
+def test_play_window_closed_by_the_person_is_not_a_failure(isolated, monkeypatch):
+    fake_runner(isolated, monkeypatch, "import os\nos._exit(0)")
+    assert l3.play("fbneo", str(isolated / "x.zip")) == {"started": True}
+
+
+def test_play_refused_by_the_core_says_why(isolated, monkeypatch):
+    fake_runner(isolated, monkeypatch, 'print(\'{"stage":"load"}\')\nprint(\'{"result":"fails","fail_stage":"load"}\')\n'
+                'sys.stdout.flush()\nimport os\nos._exit(0)')
+    out = l3.play("fbneo", str(isolated / "x.zip"))
+    assert out["started"] is False and out["stage"] == "load"

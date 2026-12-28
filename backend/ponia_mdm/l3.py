@@ -238,7 +238,7 @@ def play(core, game_path, title=""):
         out.close()
         err.close()
         return {"started": True}                  # still running: the window is open
-    stage, reason = "core_init", ""
+    stage, reason, said_result = "core_init", "", False
     try:
         out.seek(0)
         for line in out.read().decode("utf-8", errors="replace").splitlines():
@@ -248,8 +248,12 @@ def play(core, game_path, title=""):
                 continue
             if "stage" in obj:
                 stage = obj["stage"]
-            elif obj.get("fail_stage"):
-                stage = obj["fail_stage"]
+            elif "result" in obj:
+                said_result = True              # the runner only reports a result when the game did not open
+                if obj.get("fail_stage"):
+                    stage = obj["fail_stage"]
+        if not said_result and _player.returncode == 0:
+            return {"started": True}            # the window was opened and the person closed it again
         err.seek(0, os.SEEK_END)
         err.seek(max(0, err.tell() - 300))
         reason = " ".join(err.read().decode("utf-8", errors="replace").split())[-200:]
