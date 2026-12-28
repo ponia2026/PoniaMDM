@@ -29,7 +29,8 @@ def test_pegasus_cycle(tmp_path):
 
 def test_folder_cycle_with_override(tmp_path):
     (tmp_path / "x").mkdir()
-    (tmp_path / "x" / "a.nes").write_bytes(b"x")
+    (tmp_path / "y").mkdir()
+    (tmp_path / "y" / "a.nes").write_bytes(b"x")          # another folder: it gives b.zip no hint
     (tmp_path / "x" / "b.zip").write_bytes(b"not a zip")
     root = str(tmp_path)
     r = ops.convert("folder", root)
@@ -39,7 +40,7 @@ def test_folder_cycle_with_override(tmp_path):
     assert r["stats"]["games"] == 2
     assert not [n for n in r["notes"] if n.get("path", "").endswith("b.zip")]   # corrected files are no longer flagged
     assert ops.status("folder", root)["state"] == "done"
-    assert ops.delete("folder", root) == 1
+    assert ops.delete("folder", root) == 2
     assert ops.status("folder", root)["state"] == "idle"
 
 

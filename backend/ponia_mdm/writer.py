@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Equuleus Works
 """Write metadata.ponia.txt next to the ROMs, without moving or copying anything."""
 import os
+import shutil
 from dataclasses import dataclass, field
 
 from . import metafile, platforms as P, ponia_rules, zh
@@ -94,7 +95,7 @@ def set_runs(target, games):
     return n
 
 
-def write_inplace(entries, trad=False, mode="folder-scan"):
+def write_inplace(entries, trad=False, mode="folder-scan", overwrite=False):
     """One metadata.ponia.txt per folder.
 
     Each platform in a folder gets its own collection that lists its files explicitly (`files:`),
@@ -114,9 +115,15 @@ def write_inplace(entries, trad=False, mode="folder-scan"):
     for d, es in sorted(by_dir.items()):
         target = os.path.join(d, "metadata.ponia.txt")
         if os.path.exists(target) and not is_ours(target):
-            report["warnings"].append({"kind": "EXISTING", "path": target})
-            continue
-        kept = kept_fields(target)
+            if not overwrite:
+                report["warnings"].append({"kind": "EXISTING", "path": target})
+                continue
+            backup = target + ".bak"                # the file someone else wrote is kept once, then replaced
+            if not os.path.exists(backup):
+                shutil.copyfile(target, backup)
+            kept = {}
+        else:
+            kept = kept_fields(target)
         groups = {}
         for e in es:
             groups.setdefault((e.platform, e.hack), []).append(e)

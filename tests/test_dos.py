@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Equuleus Works
+"""DOS archives are programs, not arcade romsets; and rules for missing ROMs of a set versus its parent."""
+import os
+import zipfile
+
+from ponia_mdm import detect, verify
+
+
+def _zip(path, names):
+    with zipfile.ZipFile(path, "w") as z:
+        for n in names:
+            z.writestr(n, b"x")
+
+
+def test_dos_archive_is_not_arcade(tmp_path):
+    _zip(str(tmp_path / "RD.zip"), ["RD/RICK.COM", "RD/START.BAT", "RD/RICK.EGA"])
+    items, _ = detect.scan(str(tmp_path))
+    assert [(i.platform, i.reason.split("|")[0]) for i in items] == [("DOS", "arch_ext")]
+
+
+def test_chosen_folder_name_is_a_platform_hint(tmp_path):
+    d = tmp_path / "DOS"
+    d.mkdir()
+    _zip(str(d / "game.zip"), ["g/data.dat"])
+    items, _ = detect.scan(str(d))
+    assert items[0].platform == "DOS" and items[0].reason == "folder"
+
+
+def test_missing_rom_ownership():
+    row = {"missing_own": ["a.rom"], "missing_other": ["sm1.sm1"]}
+    assert verify._lacks_own_files(row, "File a.rom not found")
+    assert not verify._lacks_own_files(row, "sm1.sm1 is required")
+    assert not verify._lacks_own_files({}, "x.rom missing")
+    assert verify._lacks_own_files({"missing_own": ["a.rom"], "missing_other": []}, "something is missing")
+
+
+def test_folder_follows_its_clear_majority(tmp_path):
+    d = tmp_path / "mix"
+    d.mkdir()
+    _zip(str(d / "a.zip"), ["a/GO.EXE"])
+    _zip(str(d / "b.zip"), ["b/RUN.BAT"])
+    _zip(str(d / "odd.zip"), ["x/data1.bin2", "x/data2.bin3"])      # nothing to tell what it is
+    items, _ = detect.scan(str(d))
+    by = {i.name: i for i in items}
+    assert by["odd.zip"].platform == "DOS" and by["odd.zip"].reason == "folder_vote"
+    assert by["a.zip"].reason.startswith("arch_ext")
+
+
+def test_no_vote_without_strong_evidence(tmp_path):
+    d = tmp_path / "arc"
+    d.mkdir()
+    _zip(str(d / "g1.zip"), ["g1/a.bin2"])
+    _zip(str(d / "g2.zip"), ["g2/b.bin3"])
+    items, _ = detect.scan(str(d))
+    assert {i.reason for i in items} == {"arcade_guess"}
+
+
+def test_overwrite_replaces_foreign_metadata(tmp_path):
+    from ponia_mdm.writer import Entry, write_inplace
+    (tmp_path / "metadata.ponia.txt").write_text("collection: DOS\n\ngame: X\nfile: a.zip\n", encoding="utf-8")
+    e = Entry(platform="DOS", hack=False, title="A", file="a.zip", base_dir=str(tmp_path), src=str(tmp_path / "a.zip"))
+    kept = write_inplace([e])
+    assert kept["warnings"] and kept["warnings"][0]["kind"] == "EXISTING"
+    done = write_inplace([e], overwrite=True)
+    assert done["folders"][str(tmp_path)] == 1 and not done["warnings"]
+    assert (tmp_path / "metadata.ponia.txt.bak").exists()

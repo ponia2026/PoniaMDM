@@ -20,7 +20,7 @@ def entry_from_item(it):
 def review_lines(items, skipped):
     """Things a human should look at: weak evidence, conflicts, unsupported archives."""
     out = []
-    solid = {"folder", "ext", "arch_ext", "sysfolder", "emuelec_list", "manual"}
+    solid = {"folder", "ext", "arch_ext", "sysfolder", "emuelec_list", "manual", "folder_vote"}
     for it in items:
         plat = it.platform
         if plat is None:

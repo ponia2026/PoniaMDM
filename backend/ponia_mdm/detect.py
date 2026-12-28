@@ -20,6 +20,7 @@ from . import platforms as P
 
 CONF_RANK = {"high": 3, "medium": 2, "low": 1, "none": 0}
 DISC_EXT = {"cue", "iso", "chd", "gdi", "cdi", "img", "mdf", "ccd"}
+DOS_EXT = {"exe", "com", "bat"}
 IGNORE_EXT = {"txt", "pdf", "xlsx", "xls", "doc", "docx", "jpg", "jpeg", "gif", "mp4", "mp3",
               "db", "ini", "nfo", "url", "xml", "json", "md", "log", "bak", "tmp", "srm",
               "sav", "state", "cfg", "hi", "nv"}
@@ -97,6 +98,9 @@ def _inner_platform(members):
     if votes:
         k = max(votes, key=votes.get)
         return k, f"arch_ext|{next(e for e in exts if P.UNIQUE_EXT.get(e) == k)}"
+    dos = [e for e in exts if e in DOS_EXT]
+    if dos and not any(e in DISC_EXT for e in exts):
+        return "DOS", f"arch_ext|{dos[0]}"        # programs and batch files: never an arcade romset
     if any(e in DISC_EXT for e in exts):
         return None, "disc"
     if exts and all(e == "bin" for e in exts):
@@ -228,6 +232,8 @@ def scan(root, arcade_engine="MAME"):
         dirs.sort()
         rel_dir = os.path.relpath(cur, root)
         parts = [] if rel_dir == "." else rel_dir.split(os.sep)
+        if os.path.basename(root):                  # the chosen folder itself may be a platform folder
+            parts.insert(0, os.path.basename(root))
         hint, hint_hack = None, False
         for part in parts:                      # deepest recognised folder wins
             if P.is_hack(part):
@@ -237,6 +243,7 @@ def scan(root, arcade_engine="MAME"):
                 hint = k
         owned = set()
         group = []
+        here = []
         for fn in sorted(files):
             ext = ext_of(fn)
             it = Item(path=os.path.join(cur, fn), rel=os.path.relpath(os.path.join(cur, fn), root),
@@ -254,5 +261,28 @@ def scan(root, arcade_engine="MAME"):
                     skipped.append(it.rel)
                 continue
             classify(it, hint, hint_hack, arcade_engine)
-            items.append(it)
+            here.append(it)
+        _vote_by_folder(here)
+        items.extend(here)
     return items, skipped
+
+
+STRONG = ("ext", "arch_ext", "disc_header")
+
+
+def _vote_by_folder(items):
+    """One folder holds one platform: files whose own evidence is weak follow what the rest of the folder
+    clearly is. Needs at least one strong piece of evidence and a clear majority among the strong ones."""
+    votes = {}
+    for it in items:
+        if it.platform and it.reason.split("|")[0] in STRONG:
+            votes[it.platform] = votes.get(it.platform, 0) + 1
+    if not votes:
+        return
+    top = max(votes, key=votes.get)
+    if votes[top] * 2 <= sum(votes.values()):
+        return
+    for it in items:
+        weak = it.platform is None or it.conf in ("none", "low") or it.reason == "arcade_guess"
+        if weak and not it.is_bios and it.platform != top:
+            it.platform, it.conf, it.reason = top, "medium", "folder_vote"

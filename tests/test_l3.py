@@ -66,7 +66,7 @@ def test_runs_csv_format(isolated):
     rows = list(csv.DictReader(open(out, encoding="utf-8", newline="")))
     assert [r["result"] for r in rows] == ["ok", "fails", "fails"]
     assert rows[0]["file"] == "D:/街機/a.zip" and rows[0]["core_build"] == "v1"
-    assert list(rows[0]) == ["file", "core", "result", "core_build"]
+    assert list(rows[0]) == ["file", "core", "result", "core_build", "frames", "reason"]
 
 
 def test_missing_game_file_is_no_run(isolated, monkeypatch):

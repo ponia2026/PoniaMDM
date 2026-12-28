@@ -20,7 +20,7 @@ const tab = ref('pegasus')
 const slots = ref({
   pegasus: { path: '', trad: false },
   emuelec: { path: '', trad: false, overrides: {} },
-  folder: { path: '', trad: false, engine: 'MAME', overrides: {} },
+  folder: { path: '', trad: false, engine: 'MAME', overrides: {}, overwrite: false },
 })
 const stat = ref({ pegasus: { state: 'unset' }, emuelec: { state: 'unset' }, folder: { state: 'unset' }, arcade: { state: 'unset' } })
 const verifyCfg = ref({ path: '', l2: true, l3: true, cores: 'first', system: '', bios: '' })
@@ -151,7 +151,7 @@ async function convert() {
   res.value[src] = { kind: 'busy' }
   try {
     const d = await api('/api/convert', { source: src, path: s.path, trad: s.trad && isZh.value,
-      engine: s.engine || 'MAME', overrides: s.overrides || {} })
+      engine: s.engine || 'MAME', overrides: s.overrides || {}, overwrite: !!s.overwrite })
     res.value[src] = { kind: 'ok', data: d }
   } catch (e) { res.value[src] = { kind: 'error', text: errText(e) } }
   await refresh(src)
@@ -282,6 +282,7 @@ onMounted(async () => {
           <button v-if="native()" @click="browse">{{ t('src.browse') }}</button>
         </div>
         <p class="hint">{{ t('src.intro_' + tab) }}</p>
+        <p class="hint" v-if="tab === 'folder'"><b>{{ t('src.rule_folder') }}</b></p>
         <p class="hint" v-if="tab !== 'folder' && st.folders !== undefined">{{ t('src.found_' + tab, { n: st.folders }) }}</p>
       </section>
 
@@ -294,6 +295,9 @@ onMounted(async () => {
           <label :title="t('opt.engine_tip')">{{ t('opt.engine') }}
             <select v-model="slot.engine"><option>MAME</option><option>FBNeo</option></select>
           </label>
+        </div>
+        <div class="row" v-if="tab === 'folder'">
+          <label :title="t('opt.overwrite_tip')"><input type="checkbox" v-model="slot.overwrite" /> {{ t('opt.overwrite') }}</label>
         </div>
         <div class="row">
           <span v-if="st.state === 'offline'" class="pill off">{{ t('st.offline') }}</span>

@@ -20,6 +20,10 @@ export default {
   'src.intro_pegasus': '在每個機種資料夾內新增 Ponia metadata（metadata.ponia.txt）。原本的 Pegasus metadata、圖片、影片與 ROM 都不動。',
   'src.intro_emuelec': '讀取每個機種資料夾裡的 gamelist.xml，在同一個資料夾內新增 metadata.ponia.txt。原本的 gamelist.xml、圖片與 ROM 都不動，圖片直接引用原位置。',
   'src.intro_folder': '依副檔名、壓縮檔內容、光碟檔頭與資料夾名稱判斷每個檔案的機種，在檔案所在的資料夾內新增 metadata.ponia.txt。ROM 不搬動、不改名；目前只有標題與檔名，無法判斷機種的檔案不會寫入。',
+  'src.rule_folder': '每個資料夾請只放同一種機種的 ROM（例如 DOS 一個資料夾、FC 一個資料夾）：判斷不出的檔案會跟著同資料夾其他檔案的機種走。',
+  'opt.overwrite': '覆蓋既有的 metadata.ponia.txt',
+  'opt.overwrite_tip': '資料夾裡不是本工具寫的 metadata.ponia.txt 也會被取代（舊檔另存為 .bak）。',
+  'why.folder_vote': '同資料夾其他檔案的機種',
   'src.found_pegasus': '找到 {n} 個含 Pegasus metadata 的資料夾',
   'src.found_emuelec': '找到 {n} 個機種資料夾（含 gamelist.xml）',
 

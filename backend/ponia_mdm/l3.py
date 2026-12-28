@@ -167,9 +167,11 @@ def run_core(core, game_path, system_dir=None, frames=RUN_FRAMES, timeout=WALL_T
 
 
 def write_runs_csv(path, runs):
-    """runs: [(archive path, core, "ok" | "fails", core_build)] -> the runs.csv of l3_add_runs.py."""
+    """runs: [(archive path, core, "ok" | "fails", core_build[, frames, reason])] -> the runs.csv of l3_add_runs.py."""
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["file", "core", "result", "core_build"])
-        for file, core, result, build in runs:
-            w.writerow([file, core, "ok" if result == "ok" else "fails", build or ""])
+        w.writerow(["file", "core", "result", "core_build", "frames", "reason"])
+        for file, core, result, build, *more in runs:
+            frames = more[0] if more and more[0] else ""
+            reason = " ".join(str(more[1]).split())[:200] if len(more) > 1 and more[1] else ""
+            w.writerow([file, core, "ok" if result == "ok" else "fails", build or "", frames, reason])

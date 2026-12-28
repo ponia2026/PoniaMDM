@@ -52,6 +52,21 @@ def _reclassify(run):
         run["auto"], run["fail_stage"] = "none", "missing_rom"
 
 
+def _lacks_own_files(row, reason):
+    """True when a core's "file missing" message is about a ROM of the set itself (a failure of the set under
+    that core); False when it is about a parent / bios / device the program did not supply (no run)."""
+    other = {n.lower() for n in row.get("missing_other") or []}
+    own = {n.lower() for n in row.get("missing_own") or []}
+    if not own and not other:
+        return False                # no ownership information (older PoniaIdent): not recorded
+    names = set(re.findall(r"[\w.\-]+\.\w+", (reason or "").lower()))
+    if names & other:
+        return False
+    if names & own:
+        return True
+    return not other
+
+
 def _picture(path):
     """(share of non-black pixels, set of coarse colours, fingerprint) of a 24-bit BMP, from a sample of its
     pixels; None when the file cannot be read."""
@@ -118,7 +133,8 @@ def _row_from_answer(root, a):
     choice = a.get("core_choice") or {}
     if not best:
         files = "unknown"
-    elif best.get("bios") and (best.get("name_match") or best.get("confidence") == "certain"):
+    elif a["is_bios"] if "is_bios" in a else (
+            best.get("bios") and (best.get("name_match") or best.get("confidence") == "certain")):
         files = "bios"          # a game that carries bios files is also matched to the bios set, by content only
     elif best.get("confidence") == "certain":
         files = "complete"
@@ -142,6 +158,13 @@ def _row_from_answer(root, a):
             for d in a.get("dependencies") or [] if not d.get("found") and d.get("needed") in ("likely", "maybe")]
     if files == "complete" and any(d["needed"] == "likely" for d in deps):
         files = "needs"
+    # Dependencies PoniaIdent found in a neighbouring folder: the cores get them next to the game's own files.
+    links = [d["found_at"] for d in a.get("dependencies") or [] if d.get("found") and d.get("found_at")]
+    # Which set each missing ROM belongs to: the set's own files, or a parent / bios that was not supplied.
+    mb = best.get("missing_by") or []
+    prefers = (a.get("resolution") or {}).get("l2_prefers")
+    if isinstance(prefers, dict):
+        prefers = prefers.get("core")
     rel = os.path.relpath(os.path.dirname(path), root) if root else os.path.dirname(path)
     return {
         "path": path,
@@ -154,6 +177,10 @@ def _row_from_answer(root, a):
         "needs": [d["name"] for d in deps if d["needed"] == "likely"]
                  or [n.get("set") for n in best.get("needs") or [] if n.get("set") and n.get("set") != best.get("set")],
         "deps": deps,
+        "links": links[:20],
+        "missing_own": [m.get("name", "") for m in mb if m.get("own")][:200],
+        "missing_other": [m.get("name", "") for m in mb if not m.get("own")][:200],
+        "l2_prefers": prefers if isinstance(prefers, str) else "",
         "cores": shipped,
         "confidence": res.get("confidence", ""),
         "l3": l3info,
@@ -333,7 +360,7 @@ class Verifier:
             row = self.rows[p]
             here = os.path.dirname(p)
             top = row["folder"].split(os.sep)[0] if row["folder"] else ""
-            found = []
+            found = [q for q in row.get("links") or [] if os.path.isfile(q) and os.path.dirname(q) != here]
             for name in {n for n in (row.get("needs") or []) + [d.get("name") for d in row.get("deps") or []] if n}:
                 key = name.lower() + ".zip"
                 if os.path.isfile(os.path.join(here, name + ".zip")) or key not in by_name:
@@ -373,13 +400,25 @@ class Verifier:
                             "shot_dir": shots}
                 run = build(verdict)
                 _reclassify(run)
+                if run.get("fail_stage") == "missing_rom" and _lacks_own_files(row, run.get("reason")):
+                    run["auto"] = "fails"       # the set's own files are not all there: recorded as a failure
+                extra = ""
                 with self._lock:
                     row["runs"][core] = run
                     _refresh(row)
+                    prefer = row.get("l2_prefers") or ""
+                    if (not all_cores and run["auto"] == "fails" and run["fail_stage"] not in ("missing_rom", "deps")
+                            and core == row["cores"][0] and prefer != core and prefer in row["cores"]
+                            and prefer not in row["runs"]):
+                        extra = prefer          # the first core really failed: the core L2 prefers is next
+                        self.job["total"] += 1
+                        left[p] += 1
                     self.job["done"] += 1
                     left[p] -= 1
                     if not left[p]:
                         self.job["files_done"] += 1
+                if extra:
+                    one(p, extra)
 
         def work():
             l3.sync_bios(bios_dir)
@@ -460,7 +499,8 @@ class Verifier:
                 if x.get("auto") not in ("ok", "fails") or not r.get("l3_key") or r.get("files") == "unknown":
                     skipped += 1                # no run, or nothing identified (a bios, no fingerprint): not recorded upstream
                     continue
-                runs.append((r["path"], core, x["auto"], x.get("core_build", "")))
+                runs.append((r["path"], core, x["auto"], x.get("core_build", ""), x.get("frames") or "",
+                             x.get("reason") if x["auto"] == "fails" else ""))
         if not runs:
             return {"folder": "", "runs": 0, "skipped": skipped}
         stamp = time.strftime("%Y%m%d-%H%M%S")

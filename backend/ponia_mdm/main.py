@@ -26,6 +26,7 @@ class ConvertReq(PathReq):
     trad: bool = False
     engine: str = "MAME"
     overrides: dict = {}
+    overwrite: bool = False
 
 
 def _fail(e):
@@ -69,7 +70,7 @@ def status(req: PathReq):
 @app.post("/api/convert")
 def convert(req: ConvertReq):
     try:
-        return ops.convert(req.source, req.path, req.trad, req.engine, req.overrides)
+        return ops.convert(req.source, req.path, req.trad, req.engine, req.overrides, req.overwrite)
     except MdmError as e:
         raise _fail(e)
 
