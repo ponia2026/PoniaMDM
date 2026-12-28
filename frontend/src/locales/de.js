@@ -184,6 +184,8 @@ export default {
   'v.play_tip': 'Öffnet ein Fenster zum Ansehen und Anhören (keine Eingabe); Esc oder Schließen beendet es',
   'v.play_fail': 'Das Wiedergabefenster konnte nicht geöffnet werden',
   'v.play_fail2': 'Der Core {core} konnte dieses Spiel nicht öffnen, es wurde kein Fenster angezeigt. Grund: {why}',
+  'v.play_fail_title': 'Das Wiedergabefenster konnte nicht geöffnet werden',
+  'v.play_fail_body': 'Der Core {core} konnte dieses Spiel nicht öffnen. Grund: {why}',
   'v.play_why_load': 'der Core hat die Datei abgelehnt, meist fehlen Dateien oder Bios / Parent haben die falsche Version',
   'v.play_why_other': 'der Core ist nicht richtig gestartet',
   'v.human_partial': 'Hängt im Startbild',

@@ -184,6 +184,8 @@ export default {
   'v.play_tip': 'Ouvre une fenêtre pour regarder et écouter (sans manette) ; Échap ou la fermeture de la fenêtre l’arrête',
   'v.play_fail': 'Impossible d’ouvrir la fenêtre de lecture',
   'v.play_fail2': 'Le cœur {core} n’a pas pu ouvrir ce jeu, aucune fenêtre n’a été affichée. Raison : {why}',
+  'v.play_fail_title': 'Impossible d’ouvrir la fenêtre de lecture',
+  'v.play_fail_body': 'Le cœur {core} n’a pas pu ouvrir ce jeu. Raison : {why}',
   'v.play_why_load': 'le cœur a refusé le fichier, le plus souvent des fichiers manquants ou un bios / parent de la mauvaise version',
   'v.play_why_other': 'le cœur ne s’est pas lancé correctement',
   'v.human_partial': 'Bloqué sur un écran de démarrage',

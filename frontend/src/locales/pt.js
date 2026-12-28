@@ -184,6 +184,8 @@ export default {
   'v.play_tip': 'Abre uma janela para ver e ouvir (sem controle); Esc ou fechar a janela encerra',
   'v.play_fail': 'Não foi possível abrir a janela de reprodução',
   'v.play_fail2': 'O núcleo {core} não conseguiu abrir este jogo e nenhuma janela foi mostrada. Motivo: {why}',
+  'v.play_fail_title': 'Não foi possível abrir a janela de reprodução',
+  'v.play_fail_body': 'O núcleo {core} não conseguiu abrir este jogo. Motivo: {why}',
   'v.play_why_load': 'o núcleo recusou o arquivo, quase sempre por arquivos em falta ou bios / pai de versão errada',
   'v.play_why_other': 'o núcleo não iniciou corretamente',
   'v.human_partial': 'Parado num ecrã inicial',

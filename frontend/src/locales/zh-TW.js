@@ -203,6 +203,8 @@ export default {
   'v.play_tip': '在視窗裡看畫面、聽聲音（沒有手把操作）；Esc 或關閉視窗結束',
   'v.play_fail': '無法開啟播放視窗',
   'v.play_fail2': '這顆核心打不開這個遊戲，沒有開出視窗：{core}。原因：{why}',
+  'v.play_fail_title': '無法開啟播放視窗',
+  'v.play_fail_body': '核心 {core} 打不開這個遊戲。原因：{why}',
   'v.play_why_load': '核心不接受這個檔案，多半是缺檔或 BIOS／母版版本不對',
   'v.play_why_other': '核心沒有順利啟動',
   'v.human_partial': '卡在開機畫面',

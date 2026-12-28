@@ -184,6 +184,8 @@ export default {
   'v.play_tip': 'Opens a window to watch and listen (no controller input); Esc or closing the window ends it',
   'v.play_fail': 'Could not open the play window',
   'v.play_fail2': 'The {core} core could not open this game, so no window was shown. Reason: {why}',
+  'v.play_fail_title': 'Could not open the play window',
+  'v.play_fail_body': 'The {core} core could not open this game. Reason: {why}',
   'v.play_why_load': 'the core refused the file, most likely missing files or a bios / parent of the wrong version',
   'v.play_why_other': 'the core did not start properly',
   'v.human_partial': 'Stuck on a start screen',

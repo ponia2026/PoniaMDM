@@ -208,6 +208,7 @@ const run = computed(() => detail.value && detail.value.runs[openCore.value])
 const shotUrl = n => '/api/verify/shot?' + new URLSearchParams({ path: open.value, core: openCore.value, name: n,
   v: run.value ? run.value.report_id + run.value.frames : '' })
 const playCore = ref('')
+const playError = ref(null)         // why a play window did not open, shown in a dialog like the window itself would be
 watch(() => [open.value, openCore.value], () => {
   const d = detail.value
   playCore.value = d && d.cores.includes(openCore.value) ? openCore.value : (d && d.cores[0]) || ''
@@ -219,7 +220,7 @@ async function playGame() {
     if (!d.started) {
       const key = 'stage.' + d.stage
       const why = d.stage === 'load' ? t('v.play_why_load') : t(key) !== key ? t(key) : t('v.play_why_other')
-      err.value = t('v.play_fail2', { core: playCore.value, why }) + (d.reason ? ' (' + d.reason + ')' : '')
+      playError.value = { core: playCore.value, why, reason: d.reason || '' }
     }
   } catch (e) { err.value = errText(e) }
 }
@@ -390,6 +391,16 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
       </div>
       </div>
 
+    </div>
+    <div v-if="playError" class="modal" @click.self="playError = null">
+      <div class="dialog" style="width:min(560px, 92vw)">
+        <div class="dtitle"><span>{{ t('v.play_fail_title') }}</span><button class="x" :aria-label="t('about.close')" @click="playError = null">×</button></div>
+        <div style="padding:16px 20px">
+          <p style="margin:0 0 10px">{{ t('v.play_fail_body', { core: playError.core, why: playError.why }) }}</p>
+          <p class="hint" v-if="playError.reason" style="margin:0; max-height:120px; overflow-y:auto; word-break:break-word">{{ playError.reason }}</p>
+          <div class="row" style="justify-content:flex-end; margin-top:12px"><button class="primary" @click="playError = null">{{ t('about.close') }}</button></div>
+        </div>
+      </div>
     </div>
   </section>
 </template>
