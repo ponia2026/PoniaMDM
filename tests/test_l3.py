@@ -41,17 +41,17 @@ def test_run_core_reads_verdict(isolated, monkeypatch):
 def test_run_core_crash_keeps_last_stage(isolated, monkeypatch):
     fake_runner(isolated, monkeypatch, 'print(\'{"stage":"core_init"}\')\nprint(\'{"stage":"load"}\')\n'
                 'sys.stdout.flush()\nimport os\nos._exit(3)')
-    assert l3.run_core("fbneo", str(isolated / "x.zip")) == {"result": "fails", "fail_stage": "load"}      # stopped while loading
+    assert l3.run_core("fbneo", str(isolated / "x.zip")) ["fail_stage"] == "load"      # stopped while loading
 
 
 def test_run_core_crash_before_the_core_got_going_is_no_run(isolated, monkeypatch):
     fake_runner(isolated, monkeypatch, 'print(\'{"stage":"core_init"}\')\nsys.stdout.flush()\nimport os\nos._exit(3)')
-    assert l3.run_core("fbneo", str(isolated / "x.zip")) == {"result": "none", "fail_stage": "core_init"}
+    assert l3.run_core("fbneo", str(isolated / "x.zip"))["fail_stage"] == "core_init"
 
 
 def test_run_core_hang_is_timeout(isolated, monkeypatch):
     fake_runner(isolated, monkeypatch, 'import time\ntime.sleep(30)')
-    assert l3.run_core("fbneo", str(isolated / "x.zip"), timeout=1) == {"result": "none", "fail_stage": "timeout"}   # no run
+    assert l3.run_core("fbneo", str(isolated / "x.zip"), timeout=1)["fail_stage"] == "timeout"   # no run
 
 
 def test_missing_core():

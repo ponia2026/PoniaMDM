@@ -430,6 +430,27 @@ class Verifier:
                     f.result()
         return self._start("run", len(todo), work, files=len(left))
 
+    def play(self, path, core, bios_dir=""):
+        """Opens the game on one core in a window, so a person can look at it and listen to it."""
+        with self._lock:
+            row = self.rows.get(path)
+            if not row or core not in (row.get("cores") or []):
+                return False
+            by_name = {}
+            for q in self.rows:
+                by_name.setdefault(os.path.basename(q).lower(), q)
+            wanted = list(row.get("links") or [])
+            for name in (row.get("needs") or []) + [d.get("name") for d in row.get("deps") or []]:
+                q = by_name.get((name or "").lower() + ".zip")
+                if q:
+                    wanted.append(q)
+            title = "%s · %s" % (row.get("title") or row["file"], core)
+        l3.sync_bios(bios_dir)
+        for src in wanted:
+            if os.path.isfile(src):
+                l3.link_into_system(src)
+        return l3.play(core, path, title)
+
     def confirm(self, path, core, verdict):
         """A person's look at one run ("ok" plays, "partial" stuck on a start screen, "fail" does not play,
         "" to clear). It decides what the list shows; "ok" is also what write-back turns into `x-core`.

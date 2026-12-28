@@ -8,8 +8,8 @@ ponia-l3run: ponia_l3run.c libretro.h
 	$(CC) $(STD) $(CFLAGS) -o $@ ponia_l3run.c -ldl
 
 windows: ponia-l3run.exe
-ponia-l3run.exe: ponia_l3run.c libretro.h
-	x86_64-w64-mingw32-gcc $(STD) $(CFLAGS) -municode -static -o $@ ponia_l3run.c
+ponia-l3run.exe: ponia_l3run.c libretro.h play_win.h
+	x86_64-w64-mingw32-gcc $(STD) $(CFLAGS) -municode -static -o $@ ponia_l3run.c -lwinmm -lgdi32
 
 clean:
 	rm -f ponia-l3run ponia-l3run.exe

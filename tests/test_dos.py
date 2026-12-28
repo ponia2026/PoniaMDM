@@ -86,3 +86,45 @@ def test_hand_made_file_with_ponia_header_keeps_its_descriptions(tmp_path):
     e = Entry(platform="DOS", hack=False, title="RD", file="RD.zip", base_dir=str(tmp_path), src=str(tmp_path / "RD.zip"))
     write_inplace([e])
     assert "game: Rick Dangerous" in t.read_text(encoding="utf-8")
+
+
+def test_tree_parent_never_replaces_a_bios_folder_file(tmp_path, monkeypatch):
+    from ponia_mdm import l3
+    monkeypatch.setenv("PONIA_L3_WORK", str(tmp_path / "work"))
+    sysdir = tmp_path / "work" / "system"
+    sysdir.mkdir(parents=True)
+    (sysdir / "pgm.zip").write_bytes(b"from the bios folder")
+    other = tmp_path / "tree" / "pgm.zip"
+    other.parent.mkdir()
+    other.write_bytes(b"a different copy")
+    assert l3.link_into_system(str(other)) is False
+    assert (sysdir / "pgm.zip").read_bytes() == b"from the bios folder"
+
+
+def test_play_needs_a_known_core_and_game(tmp_path, monkeypatch):
+    from ponia_mdm import l3
+    monkeypatch.setenv("PONIA_L3_WORK", str(tmp_path / "work"))
+    assert l3.play("nosuchcore", str(tmp_path / "x.zip")) is False
+
+
+def test_sync_bios_clears_stale_files_only_when_the_folder_changed(tmp_path, monkeypatch):
+    from ponia_mdm import l3
+    monkeypatch.setenv("PONIA_L3_WORK", str(tmp_path / "work"))
+    a = tmp_path / "a"
+    a.mkdir()
+    (a / "neogeo.zip").write_bytes(b"1111")
+    l3.sync_bios(str(a))
+    sysdir = tmp_path / "work" / "system"
+    (sysdir / "sub").mkdir()
+    (sysdir / "linked.zip").write_bytes(b"parent from the tree")
+    l3.sync_bios(str(a))                          # nothing changed: nothing is cleared
+    assert (sysdir / "linked.zip").exists()
+    (a / "pgm.zip").write_bytes(b"22")
+    l3.sync_bios(str(a))                          # a file was added: stale files go, folders stay
+    assert not (sysdir / "linked.zip").exists() and (sysdir / "sub").is_dir()
+    assert (sysdir / "neogeo.zip").exists() and (sysdir / "pgm.zip").exists()
+    b = tmp_path / "b"
+    b.mkdir()
+    (b / "x.zip").write_bytes(b"3")
+    l3.sync_bios(str(b))                          # another folder
+    assert not (sysdir / "neogeo.zip").exists() and (sysdir / "x.zip").exists()

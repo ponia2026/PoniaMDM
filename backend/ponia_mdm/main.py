@@ -127,6 +127,17 @@ def verify_run(req: VerifyRun):
     return {"started": VERIFIER.run([str(p) for p in req.paths], req.all_cores, req.bios_dir)}
 
 
+class VerifyPlay(BaseModel):
+    path: str
+    core: str
+    bios_dir: str = ""
+
+
+@app.post("/api/verify/play")
+def verify_play(req: VerifyPlay):
+    return {"started": VERIFIER.play(req.path, req.core, req.bios_dir)}
+
+
 @app.post("/api/verify/cancel")
 def verify_cancel():
     VERIFIER.cancel()

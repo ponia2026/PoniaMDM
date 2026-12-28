@@ -194,6 +194,10 @@ static FILE *open_utf8(const char *path) { return fopen(path, "rb"); }
 static FILE *create_utf8(const char *path) { return fopen(path, "wb"); }
 #endif
 
+static int play_mode;                                         /* --play: a window with picture and sound */
+static const char *play_title;
+#include "play_win.h"
+
 /* ---- snapshots: four frames saved as 24-bit BMP for a person to look at ----------------------- */
 
 static const char *snapshot_dir;
@@ -322,7 +326,7 @@ static bool environment(unsigned cmd, void *data) {
     case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
         return true;
     case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION: *(unsigned *)data = 0; return true;
-    case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE: *(int *)data = 1; return true;   /* video only */
+    case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE: *(int *)data = play_mode ? 3 : 1; return true;   /* video only unless played */
     default: return false;                                    /* hardware rendering is refused */
     }
 }
@@ -337,6 +341,7 @@ static int pixel_visible(const uint8_t *p) {
 
 static void video_refresh(const void *data, unsigned width, unsigned height, size_t pitch) {
     if (!data || !width || !height) return;                   /* a duplicated frame changes nothing */
+    if (play_mode) { play_present(data, width, height, pitch); return; }
     const unsigned bpp = pixel_format == RETRO_PIXEL_FORMAT_XRGB8888 ? 4 : 2;
     const size_t row = (size_t)width * bpp;
     uint64_t hash = 1469598103934665603ull;                   /* FNV-1a over the visible part */
@@ -366,8 +371,8 @@ static void video_refresh(const void *data, unsigned width, unsigned height, siz
     }
 }
 
-static void audio_sample(int16_t l, int16_t r) { (void)l; (void)r; }
-static size_t audio_batch(const int16_t *d, size_t frames) { (void)d; return frames; }
+static void audio_sample(int16_t l, int16_t r) { if (play_mode) { int16_t s[2] = {l, r}; play_audio(s, 1); } }
+static size_t audio_batch(const int16_t *d, size_t frames) { if (play_mode) play_audio(d, frames); return frames; }
 static void input_poll(void) {}
 static int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
     (void)port; (void)device; (void)index; (void)id;
@@ -386,7 +391,10 @@ static int run(int argc, char **argv) {
     setvbuf(stderr, NULL, _IONBF, 0);                         /* the log survives a killed run */
     const char *core_path = argv[1], *game_path = argv[2];
     long frames_wanted = DEFAULT_FRAMES;
-    for (int i = 3; i + 1 < argc; i += 2) {
+    for (int i = 3; i < argc; ++i) {
+        if (!strcmp(argv[i], "--play")) { play_mode = 1; continue; }
+        if (i + 1 >= argc) break;
+        if (!strcmp(argv[i], "--title")) { play_title = argv[++i]; continue; }
         if (!strcmp(argv[i], "--system-dir")) system_dir = argv[i + 1];
         else if (!strcmp(argv[i], "--save-dir")) save_dir = argv[i + 1];
         else if (!strcmp(argv[i], "--frames")) frames_wanted = atol(argv[i + 1]);
@@ -396,6 +404,7 @@ static int run(int argc, char **argv) {
             fprintf(stderr, "--option needs key=value (at most %d)\n", MAX_OPTIONS);
             return 2;
         }
+        ++i;                                                  /* the value of the option */
     }
     if (frames_wanted < MIN_FRAMES) frames_wanted = MIN_FRAMES;
 
@@ -466,6 +475,17 @@ static int run(int argc, char **argv) {
     for (int k = 0; k < SNAP_COUNT; ++k)                  /* 0-based: the 60th frame at 60 fps for 1 s */
         snap_at[k] = (unsigned long)(fps * snap_secs[k]) - 1;
     const unsigned long second = (unsigned long)fps;
+
+    if (play_mode) {                                      /* run until the window is closed */
+        play_open(play_title, av.geometry.aspect_ratio, av.timing.sample_rate);
+        while (!pw_quit) {
+            p_retro_run();
+            play_pump();
+            play_pace(fps);
+        }
+        play_close();
+        leave();
+    }
 
     stage("driver");
     for (frames_run = 0; frames_run < total; ++frames_run) {

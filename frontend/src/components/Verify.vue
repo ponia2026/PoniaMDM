@@ -144,7 +144,16 @@ const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) :
 watch(listEl, (el, old) => { if (!ro) return; if (old) ro.unobserve(old); if (el) ro.observe(el); measure() })
 
 function toggle(r) { const s = new Set(chosen.value); s.has(r.path) ? s.delete(r.path) : s.add(r.path); chosen.value = s }
-function chooseShown() { chosen.value = new Set(shown.value.filter(runnable).map(r => r.path)) }
+// The box in the list header ticks or clears the rows that are listed right now; ticks elsewhere stay.
+const shownRunnable = computed(() => shown.value.filter(runnable))
+const allChosen = computed(() => shownRunnable.value.length > 0 && shownRunnable.value.every(r => chosen.value.has(r.path)))
+const someChosen = computed(() => shownRunnable.value.some(r => chosen.value.has(r.path)))
+function toggleAll() {
+  const s = new Set(chosen.value)
+  if (allChosen.value) shownRunnable.value.forEach(r => s.delete(r.path))
+  else shownRunnable.value.forEach(r => s.add(r.path))
+  chosen.value = s
+}
 
 // ---- labels
 const filesText = r => r.files === 'missing' ? t('vf.missing', { n: r.missing.length || 1 })
@@ -192,6 +201,18 @@ function show(r) {
 const run = computed(() => detail.value && detail.value.runs[openCore.value])
 const shotUrl = n => '/api/verify/shot?' + new URLSearchParams({ path: open.value, core: openCore.value, name: n,
   v: run.value ? run.value.report_id + run.value.frames : '' })
+const playCore = ref('')
+watch(() => [open.value, openCore.value], () => {
+  const d = detail.value
+  playCore.value = d && d.cores.includes(openCore.value) ? openCore.value : (d && d.cores[0]) || ''
+}, { immediate: true })
+async function playGame() {
+  try {
+    const d = await api('/api/verify/play', { path: open.value, core: playCore.value || (detail.value.cores[0] || ''),
+      bios_dir: props.cfg.bios || '' })
+    if (!d.started) err.value = t('v.play_fail')
+  } catch (e) { err.value = errText(e) }
+}
 async function confirm(v) {
   try {
     const row = await api('/api/verify/confirm', { path: open.value, core: openCore.value, verdict: v })
@@ -291,14 +312,16 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         <button v-for="f in FILTERS" :key="f" class="chip" :class="['c-' + f, { on: filter === f }]" @click="filter = f">{{ t('vfl.' + f) }} {{ counts[f] }}</button>
       </div>
       <div class="row">
-        <input class="grow" v-model="query" :placeholder="t('v.search')" />
+        <span class="hint count">{{ t('v.shown', { n: shown.length, total: st.rows.length }) }}</span>
         <select v-model="group"><option value="folder">{{ t('v.group_folder') }}</option><option value="verdict">{{ t('v.group_verdict') }}</option><option value="none">{{ t('v.group_none') }}</option></select>
-        <button @click="chooseShown">{{ t('v.choose_shown') }}</button>
+        <input class="search" v-model="query" :placeholder="t('v.search')" />
+        <span class="grow"></span>
+        <button class="link" v-if="chosen.size" @click="chosen = new Set()">{{ t('v.clear_chosen', { n: chosen.size }) }}</button>
       </div>
       <div class="vsplit" :class="{ two: !!detail }">
       <div class="vleft">
       <div class="vlist box tall" ref="listEl" @scroll="onScroll">
-        <div class="vhead"><span></span><span>{{ t('col.file') }}</span><span>{{ t('v.col_files') }}</span><span>{{ t('v.col_cores') }}</span><span>{{ t('v.col_play') }}</span></div>
+        <div class="vhead"><span><input type="checkbox" :title="t('v.choose_shown')" :checked="allChosen" :indeterminate.prop="someChosen && !allChosen" :disabled="!shownRunnable.length" @change="toggleAll" /></span><span>{{ t('col.file') }}</span><span>{{ t('v.col_files') }}</span><span>{{ t('v.col_cores') }}</span><span>{{ t('v.col_play') }}</span></div>
         <div :style="{ height: flat.length * ROW + 'px', position: 'relative' }">
           <div :style="{ position: 'absolute', top: first * ROW + 'px', left: 0, right: 0 }">
             <template v-for="(it, i) in slice" :key="first + i">
@@ -314,17 +337,20 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
           </div>
         </div>
       </div>
-      <p class="hint">{{ t('v.shown', { n: shown.length, total: st.rows.length }) }}</p>
       </div>
 
       <div class="detail box" v-if="detail">
         <div class="row between">
-          <b>{{ detail.title || detail.file }}</b>
+          <b class="dtitle" :title="detail.title || detail.file">{{ detail.title || detail.file }}</b>
           <button class="x" :aria-label="t('about.close')" @click="open = ''">×</button>
         </div>
         <p class="hint">{{ detail.path }}</p>
         <div class="row" v-if="Object.keys(detail.runs).length > 1">
           <button v-for="c in Object.keys(detail.runs)" :key="c" class="chip" :class="{ on: openCore === c }" @click="openCore = c">{{ c }}</button>
+        </div>
+        <div class="row" v-if="detail.cores.length">
+          <select v-model="playCore"><option v-for="c in detail.cores" :key="c" :value="c">{{ c }}</option></select>
+          <button :title="t('v.play_tip')" @click="playGame">▶ {{ t('v.play') }}</button>
         </div>
         <template v-if="run">
           <div class="row">
@@ -374,9 +400,13 @@ button.stop:hover:not(:disabled) { background:var(--err); color:#fff; filter:bri
 .vrow > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .vgroup { height:28px; line-height:28px; padding:0 10px; background:var(--bg); color:var(--mut); font-size:12px; border-bottom:1px solid var(--line) }
 .ok { color:var(--ok) } .warn { color:var(--off) } .err { color:var(--err) } .mut { color:var(--mut) }
+.search { flex:0 1 280px; min-width:140px }
+.count { margin:0; white-space:nowrap }
 .vsplit { display:flex; gap:10px; flex:1 1 0; min-height:220px }
 .vleft { flex:1 1 0; min-width:0; min-height:0; display:flex; flex-direction:column }
 .vsplit.two .vleft { flex:1 1 52% }
+.dtitle { flex:1 1 0; min-width:0; max-height:3.2em; overflow-y:auto; word-break:break-word }
+.detail .x { flex:0 0 auto; align-self:flex-start }
 .vsplit .detail { flex:0 0 46%; min-width:0; margin-top:0; overflow-y:auto }
 .between { justify-content:space-between }
 .shots { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px,1fr)); gap:8px; margin:6px 0 }
