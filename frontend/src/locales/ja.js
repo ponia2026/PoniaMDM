@@ -156,6 +156,7 @@ export default {
   'vr.missing_rom': '動作せず（ファイル不足）',
   'v.missing_list': '不足：{list}',
   'v.needs_tip': '{list} が必要です。同じフォルダーに置いてください。',
+  'v.bios_short': '{dep} は {core} には足りない可能性があります。不足: {list}（一覧は実際より多いことがあり、目安です）。',
   'v.no_shot': '画像なし',
   'v.shot_s1': '1 秒',
   'v.shot_s4': '4 秒',

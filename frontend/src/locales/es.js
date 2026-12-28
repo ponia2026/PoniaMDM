@@ -156,6 +156,7 @@ export default {
   'vr.missing_rom': 'No funciona (faltan archivos)',
   'v.missing_list': 'Faltan: {list}',
   'v.needs_tip': 'Necesita {list}; ponlo en la misma carpeta.',
+  'v.bios_short': 'Tu {dep} puede no bastar para {core}; falta: {list} (la lista puede ser más larga de lo necesario, solo es un aviso).',
   'v.no_shot': 'Sin imagen',
   'v.shot_s1': '1 s',
   'v.shot_s4': '4 s',

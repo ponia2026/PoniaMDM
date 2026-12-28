@@ -373,6 +373,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         <p class="hint" v-else>{{ t('v.not_run') }}</p>
         <p class="hint" v-if="detail.missing.length">{{ t('v.missing_list', { list: detail.missing.join(', ') }) }}</p>
         <p class="hint" v-if="detail.needs.length">{{ t('v.needs_tip', { list: detail.needs.join(', ') }) }}</p>
+        <p class="hint" v-for="(files, dep) in ((detail.incomplete || {})[playCore] || {})" :key="'short' + dep">{{ t('v.bios_short', { dep, core: playCore, list: files.slice(0, 8).join(', ') + (files.length > 8 ? ', …' : '') }) }}</p>
         <p class="hint" v-if="(detail.deps || []).some(d => d.needed === 'maybe')">{{ t('v.deps_maybe', { list: detail.deps.filter(d => d.needed === 'maybe').map(d => d.name).join(', ') }) }}</p>
         <p class="hint" v-for="c in detail.cores.filter(c => (detail.l3 || {})[c])" :key="'l3' + c">{{ l3text(detail, c) }}<span v-if="detail.l3[c].other_target"> {{ t('v.l3_other') }}</span></p>
       </div>

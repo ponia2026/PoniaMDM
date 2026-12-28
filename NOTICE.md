@@ -44,7 +44,7 @@ Each component keeps its own license; their license texts are available from the
 
 | Folder | What | License |
 |---|---|---|
-| `poniaident/` | PoniaIdent 1.0.0-rc10, unmodified release build. Source: https://github.com/ponia2026/PoniaIdent/tree/v1.0.0-rc10 | AGPL-3.0-or-later (`poniaident/LICENSE`, `poniaident/LICENSING.md`) |
+| `poniaident/` | PoniaIdent 1.0.0-rc12, unmodified release build. Source: https://github.com/ponia2026/PoniaIdent/tree/v1.0.0-rc12 | AGPL-3.0-or-later (`poniaident/LICENSE`, `poniaident/LICENSING.md`) |
 | `poniaident/dat/` | data pack built from the FBNeo, MAME 2003-Plus, MAME 2010 and MAME 0.289 lists, plus PoniaIdent's L1 index and published real-run results (`l3_results.tsv`, AGPL-3.0-or-later like PoniaIdent) | see `poniaident/dat/licenses/PACK-LICENSE.md` and `ATTRIBUTION.md`; non-commercial as a whole |
 | `cores/` | libretro cores fbneo, mame2003_plus, mamearcade (libretro buildbot binaries) | see `cores/CORES.txt`: FBNeo license and MAME 0.78 license (non-commercial), GPL-2.0-or-later |
 | `runner/` | ponia-l3run, built from `runner/` in this repository; `runner/libretro.h` is MIT (The RetroArch team) | GPL-3.0-or-later |

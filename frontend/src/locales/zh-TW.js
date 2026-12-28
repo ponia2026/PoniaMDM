@@ -175,6 +175,7 @@ export default {
   'vr.missing_rom': '不能玩（缺檔）',
   'v.missing_list': '缺少：{list}',
   'v.needs_tip': '需要 {list}，放在同一個資料夾就行。',
+  'v.bios_short': '你的 {dep} 對 {core} 可能不夠用，缺：{list}（清單可能多列，只當提醒）。',
   'v.no_shot': '沒有畫面',
   'v.shot_s1': '第 1 秒',
   'v.shot_s4': '第 4 秒',

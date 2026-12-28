@@ -67,6 +67,15 @@ def _lacks_own_files(row, reason):
     return not other
 
 
+def _short_dependency(row, core, reason):
+    """True when the file a core reports missing is one that a supplied bios lacks for that very core
+    (PoniaIdent `incomplete_for`): the setup was short, which says nothing about the core (METADATA.md section 5)."""
+    names = {n.lower() for files in (row.get("incomplete") or {}).get(core, {}).values() for n in files}
+    if not names:
+        return False
+    return bool(names & set(re.findall(r"[\w.\-]+\.\w+", (reason or "").lower())))
+
+
 def _picture(path):
     """(share of non-black pixels, set of coarse colours, fingerprint) of a 24-bit BMP, from a sample of its
     pixels; None when the file cannot be read."""
@@ -160,6 +169,13 @@ def _row_from_answer(root, a):
         files = "needs"
     # Dependencies PoniaIdent found in a neighbouring folder: the cores get them next to the game's own files.
     links = [d["found_at"] for d in a.get("dependencies") or [] if d.get("found") and d.get("found_at")]
+    # Per core, the files of a bios that was found but that core's list wants and the found zip does not hold.
+    incomplete = {}
+    for d in a.get("dependencies") or []:
+        if d.get("found"):
+            for core, names in (d.get("incomplete_for") or {}).items():
+                if names:
+                    incomplete.setdefault(core, {})[d.get("name") or ""] = list(names)[:40]
     # Which set each missing ROM belongs to: the set's own files, or a parent / bios that was not supplied.
     mb = best.get("missing_by") or []
     prefers = (a.get("resolution") or {}).get("l2_prefers")
@@ -178,6 +194,7 @@ def _row_from_answer(root, a):
                  or [n.get("set") for n in best.get("needs") or [] if n.get("set") and n.get("set") != best.get("set")],
         "deps": deps,
         "links": links[:20],
+        "incomplete": incomplete,
         "missing_own": [m.get("name", "") for m in mb if m.get("own")][:200],
         "missing_other": [m.get("name", "") for m in mb if not m.get("own")][:200],
         "l2_prefers": prefers if isinstance(prefers, str) else "",
@@ -402,6 +419,8 @@ class Verifier:
                 _reclassify(run)
                 if run.get("fail_stage") == "missing_rom" and _lacks_own_files(row, run.get("reason")):
                     run["auto"] = "fails"       # the set's own files are not all there: recorded as a failure
+                if run.get("auto") == "fails" and _short_dependency(row, core, run.get("reason")):
+                    run["auto"], run["fail_stage"] = "none", "deps"     # a bios that was supplied but is short for this core
                 extra = ""
                 with self._lock:
                     row["runs"][core] = run

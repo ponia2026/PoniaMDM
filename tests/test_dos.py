@@ -128,3 +128,19 @@ def test_sync_bios_clears_stale_files_only_when_the_folder_changed(tmp_path, mon
     (b / "x.zip").write_bytes(b"3")
     l3.sync_bios(str(b))                          # another folder
     assert not (sysdir / "neogeo.zip").exists() and (sysdir / "x.zip").exists()
+
+
+def test_short_bios_for_this_core_is_not_a_failure_of_the_core():
+    row = {"incomplete": {"fbneo": {"pgm": ["ddp3_bios.u37", "bios.u42"]}}}
+    assert verify._short_dependency(row, "fbneo", "[FBNeo] ROM with name ddp3_bios.u37 and CRC 0x1 is required")
+    assert not verify._short_dependency(row, "mame2003_plus", "ddp3_bios.u37 NOT FOUND")
+    assert not verify._short_dependency(row, "fbneo", "kov.p1 NOT FOUND")
+    assert not verify._short_dependency({}, "fbneo", "anything")
+
+
+def test_incomplete_for_is_read_from_the_dependencies():
+    a = {"path": "x.zip", "candidates": [{"set": "kov", "confidence": "certain"}],
+         "dependencies": [{"name": "pgm", "kind": "bios", "found": True, "needed": "no",
+                           "incomplete_for": {"fbneo": ["ddp3_bios.u37"], "mame": []}}]}
+    row = verify._row_from_answer("", a)
+    assert row["incomplete"] == {"fbneo": {"pgm": ["ddp3_bios.u37"]}}

@@ -162,6 +162,7 @@ export default {
   'vr.missing_rom': '不能玩（缺文件）',
   'v.missing_list': '缺少：{list}',
   'v.needs_tip': '需要 {list}，放在同一个文件夹就行。',
+  'v.bios_short': '你的 {dep} 对 {core} 可能不够用，缺：{list}（清单可能多列，只作提醒）。',
   'v.no_shot': '没有画面',
   'v.shot_s1': '第 1 秒',
   'v.shot_s4': '第 4 秒',
