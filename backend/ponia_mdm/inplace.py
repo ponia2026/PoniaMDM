@@ -173,8 +173,8 @@ def convert_pegasus(root, trad=False, log=None):
         ponia_rules.merge_arcade_collections(sections, os.path.basename(folder))   # needs `launch`, so before convert
         conv = ponia_rules.convert_sections(sections, warn)
         conv = apply_kept(add_declared_cores(conv, folder, declared), kept_fields(target))
-        if trad:
-            conv = [(k, zh.convert_pairs(p)) for k, p in conv]
+        if zh.mode_of(trad):
+            conv = [(k, zh.convert_pairs(p, zh.mode_of(trad))) for k, p in conv]
         with open(target, "w", encoding="utf-8", newline="") as f:
             f.write(metafile.dump(conv, header=ponia_rules.header("pegasus-convert")))
         stats["folders"] += 1

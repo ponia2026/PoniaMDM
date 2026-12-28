@@ -58,3 +58,27 @@ def test_cue_owns_its_bin(tmp_path):
     items, _ = detect.scan(str(tmp_path))
     assert [i.name for i in items] == ["t.cue"]
     assert items[0].companions == ["t.bin"]
+
+
+def test_taiwan_writes_tai_not_tai_formal():
+    assert zh.to_trad("台湾") == "台灣" and zh.to_trad("平台") == "平台" and zh.to_trad("台风") == "颱風"
+
+
+def test_names_and_rare_words_pinned():
+    assert zh.to_trad("里克危险") == "里克危險" and zh.to_trad("干物女") == "乾物女"
+
+
+def test_ambiguous_characters_follow_context():
+    for s, t in [("干杯", "乾杯"), ("干部", "幹部"), ("干涉", "干涉"), ("放松", "放鬆"), ("松鼠", "松鼠"), ("皇后", "皇后"), ("以后", "以後")]:
+        assert zh.to_trad(s) == t, (s, zh.to_trad(s))
+
+
+def test_traditional_to_simplified_and_back():
+    assert zh.to_simp("魂斗羅 街機 遊戲") == "魂斗罗 街机 游戏"
+    assert zh.convert_pairs([("game", "街機"), ("file", "街機.zip")], "simp") == [("game", "街机"), ("file", "街機.zip")]
+
+
+def test_script_detection():
+    assert zh.detect_script("這是一款經典的街機遊戲，玩家需要通過關卡擊敗敵人。") == "trad"
+    assert zh.detect_script("这是一款经典的街机游戏，玩家需要通过关卡击败敌人。") == "simp"
+    assert zh.detect_script("Super Mario 64") == ""

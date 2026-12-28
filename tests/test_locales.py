@@ -24,7 +24,7 @@ def test_every_language_covers_the_source_keys_with_the_same_placeholders():
         assert not extra, (code, extra)
         for key, val in tr.items():
             assert placeholders(val) == placeholders(src[key]), (code, key, val)
-        missing = set(src) - set(tr) - {"opt.trad"}      # the Traditional-Chinese switch is shown in Chinese UIs only
+        missing = {k for k in set(src) - set(tr) if not k.startswith("opt.script")}      # the script switch is shown in Chinese UIs only
         assert not missing, (code, sorted(missing))
 
 

@@ -15,6 +15,7 @@ def main():
     c.add_argument("source", choices=list(ops.SOURCES))
     c.add_argument("path")
     c.add_argument("--trad", action="store_true", help="Simplified -> Traditional Chinese")
+    c.add_argument("--simp", action="store_true", help="Traditional -> Simplified Chinese")
     c.add_argument("--engine", choices=["MAME", "FBNeo"], default="MAME",
                    help="where arcade romsets that cannot be identified go (folder source)")
 
@@ -23,7 +24,7 @@ def main():
 
     a = ap.parse_args()
     if a.cmd == "convert":
-        r = ops.convert(a.source, a.path, a.trad, a.engine)
+        r = ops.convert(a.source, a.path, "simp" if a.simp else a.trad, a.engine)
         for n in r["notes"]:
             print(format_item(n))
         print(r["stats"])

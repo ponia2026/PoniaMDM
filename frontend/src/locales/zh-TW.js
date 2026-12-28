@@ -27,7 +27,12 @@ export default {
   'src.found_pegasus': '找到 {n} 個含 Pegasus metadata 的資料夾',
   'src.found_emuelec': '找到 {n} 個機種資料夾（含 gamelist.xml）',
 
-  'opt.trad': '輸出為繁體',
+  'opt.script': '文字轉換',
+  'opt.script_none': '不轉換',
+  'opt.script_trad': '轉成繁體',
+  'opt.script_simp': '轉成簡體',
+  'opt.script_found_trad': '來源的文字已經是繁體，不需要再轉成繁體。',
+  'opt.script_found_simp': '來源的文字已經是簡體，不需要再轉成簡體。',
   'opt.engine': '無法判斷的街機 romset 歸到',
   'opt.engine_tip': '壓縮檔裡只有晶片碎檔時，無法分辨是 MAME 還是 FBNeo 的 romset，這個選項決定把它們歸到哪一個。',
   'act.start': '開始轉換',

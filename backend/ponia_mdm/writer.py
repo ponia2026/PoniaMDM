@@ -174,8 +174,8 @@ def write_inplace(entries, trad=False, mode="folder-scan", overwrite=False):
                         pairs.append((f"assets.{key}", os.path.relpath(s, d).replace(os.sep, "/")))
                 sections.append(("game", pairs))
                 n += 1
-        if trad:
-            sections = [(k, zh.convert_pairs(p)) for k, p in sections]
+        if zh.mode_of(trad):
+            sections = [(k, zh.convert_pairs(p, zh.mode_of(trad))) for k, p in sections]
         apply_kept(sections, kept)
         with open(target, "w", encoding="utf-8", newline="") as f:
             f.write(metafile.dump(sections, header=ponia_rules.header(mode)))

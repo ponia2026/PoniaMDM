@@ -23,7 +23,7 @@ class PathReq(BaseModel):
 
 
 class ConvertReq(PathReq):
-    trad: bool = False
+    trad: bool | str = False         # False or "" keeps, True or "trad" = traditional, "simp" = simplified
     engine: str = "MAME"
     overrides: dict = {}
     overwrite: bool = False

@@ -18,9 +18,9 @@ const ICONS = {
 }
 const tab = ref('pegasus')
 const slots = ref({
-  pegasus: { path: '', trad: false },
-  emuelec: { path: '', trad: false, overrides: {} },
-  folder: { path: '', trad: false, engine: 'MAME', overrides: {}, overwrite: false },
+  pegasus: { path: '', script: '' },
+  emuelec: { path: '', script: '', overrides: {} },
+  folder: { path: '', script: '', engine: 'MAME', overrides: {}, overwrite: false },
 })
 const stat = ref({ pegasus: { state: 'unset' }, emuelec: { state: 'unset' }, folder: { state: 'unset' }, arcade: { state: 'unset' } })
 const verifyCfg = ref({ path: '', l2: true, l3: true, cores: 'first', system: '', bios: '' })
@@ -145,12 +145,16 @@ async function heartbeat() {                       // cheap: only checks whether
 }
 
 // ---- operations
-const wantTrad = () => slot.value.trad && isZh.value
+// The script to write: nothing when the metadata is already in it.
+const scriptFor = src => {
+  const want = slots.value[src].script
+  return isZh.value && want && want !== (stat.value[src] || {}).script ? want : ''
+}
 async function convert() {
   const src = tab.value, s = slots.value[src]
   res.value[src] = { kind: 'busy' }
   try {
-    const d = await api('/api/convert', { source: src, path: s.path, trad: s.trad && isZh.value,
+    const d = await api('/api/convert', { source: src, path: s.path, trad: scriptFor(src),
       engine: s.engine || 'MAME', overrides: s.overrides || {}, overwrite: !!s.overwrite })
     res.value[src] = { kind: 'ok', data: d }
   } catch (e) { res.value[src] = { kind: 'error', text: errText(e) } }
@@ -289,7 +293,14 @@ onMounted(async () => {
       <section class="card">
         <h2><svg class="hic" viewBox="0 0 24 24" aria-hidden="true" v-html="ICONS.settings"></svg>{{ t('card.settings') }}</h2>
         <div class="row" v-if="isZh">
-          <label><input type="checkbox" v-model="slot.trad" /> {{ t('opt.trad') }}</label>
+          <label>{{ t('opt.script') }}
+            <select v-model="slot.script">
+              <option value="">{{ t('opt.script_none') }}</option>
+              <option value="trad" :disabled="st.script === 'trad'">{{ t('opt.script_trad') }}</option>
+              <option value="simp" :disabled="st.script === 'simp'">{{ t('opt.script_simp') }}</option>
+            </select>
+          </label>
+          <span class="hint" v-if="st.script">{{ t('opt.script_found_' + st.script) }}</span>
         </div>
         <div class="row" v-if="tab === 'folder'">
           <label :title="t('opt.engine_tip')">{{ t('opt.engine') }}

@@ -3,7 +3,7 @@
 """The three operations behind the UI: status, convert, delete. One code path per source."""
 import os
 
-from . import inplace, platforms as P
+from . import inplace, platforms as P, zh
 from .converters import CONVERTERS
 from .inplace import MdmError
 from .writer import write_inplace
@@ -44,7 +44,27 @@ def status(source, path, quick=False):
                 if os.path.isfile(os.path.join(path, d, "gamelist.xml")))
         except OSError:
             return {"state": "offline"}
+    info["script"] = _source_script(source, path)
     return {"state": "done" if inplace.has_generated(path) else "idle", **info}
+
+
+def _source_script(source, path):
+    """"trad" / "simp" when the metadata of the source is clearly written in that script, else ""."""
+    name = {"pegasus": "metadata.pegasus.txt", "emuelec": "gamelist.xml"}.get(source)
+    if not name:
+        return ""
+    text, seen = [], 0
+    for cur, _dirs, files in os.walk(path):
+        if name in files:
+            try:
+                with open(os.path.join(cur, name), encoding="utf-8-sig", errors="replace") as f:
+                    text.append(f.read(60000))
+            except OSError:
+                pass
+            seen += 1
+            if seen >= 30:
+                break
+    return zh.detect_script("\n".join(text))
 
 
 def _apply_overrides(entries, overrides, root):
