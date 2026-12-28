@@ -204,8 +204,19 @@ def _row_from_answer(root, a):
         "l3_key": ident.l3_key(a),
         "runs": {},
         "verdict": "",
+        "proven": "",
         "review": False,
     }
+
+
+def _proven_core(row):
+    """The core PoniaIdent's published real runs show playing this very content on this kind of computer
+    (at least one run, no failure), else "". Such a file needs no run of its own."""
+    for core in row.get("cores") or []:
+        x = (row.get("l3") or {}).get(core) or {}
+        if x.get("ok", 0) > 0 and not x.get("fails", 0) and not x.get("other_target"):
+            return core
+    return ""
 
 
 def _shown(run):
@@ -236,6 +247,9 @@ def _refresh(row):
     for r in (row.get("runs") or {}).values():
         _reclassify(r)
     row["verdict"] = _final(row)
+    row["proven"] = "" if row["verdict"] else _proven_core(row)
+    if row["proven"]:
+        row["verdict"] = "ok"
     runs = (row.get("runs") or {}).values()
     # Nothing to look at when some core clearly played it (or a person already said so).
     sure = any(r.get("human") == "ok" or (r.get("auto") == "ok" and not r.get("human") and not _needs_look(r))
@@ -359,7 +373,7 @@ class Verifier:
                     old = self.rows.get(row["path"])
                     if old and old.get("l3_key") == row["l3_key"]:
                         row["runs"] = old.get("runs", {})
-                        _refresh(row)
+                    _refresh(row)
                     with self._lock:
                         self.rows[row["path"]] = row
                         self._answers[row["path"]] = {"l3_key": o.get("l3_key")}
@@ -377,10 +391,14 @@ class Verifier:
 
     def run(self, paths, all_cores=False, bios_dir=""):
         todo = []
+        proven = 0
         for p in paths:
             row = self.rows.get(p)
             if not row or not row["cores"] or row["files"] == "bios":
                 continue
+            if row.get("proven") and not row.get("runs"):
+                proven += 1
+                continue                    # PoniaIdent already has real runs of this content
             if all_cores and row.get("verdict") == "ok":
                 continue                    # already known to play: nothing left to find out
             for core in (row["cores"] if all_cores else row["cores"][:1]):
@@ -470,7 +488,10 @@ class Verifier:
             with ThreadPoolExecutor(max_workers=PARALLEL_RUNS) as pool:
                 for f in [pool.submit(one, p, core) for p, core in todo]:
                     f.result()
-        return self._start("run", len(todo), work, files=len(left))
+        started = self._start("run", len(todo), work, files=len(left))
+        with self._lock:
+            self.job["proven"] = proven
+        return started
 
     def play(self, path, core, bios_dir=""):
         """Opens the game on one core in a window, so a person can look at it and listen to it."""

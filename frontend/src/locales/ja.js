@@ -150,6 +150,8 @@ export default {
   'vf.bios': 'BIOS',
   'vp.ok': '{core} で動く',
   'vp.started': '{core} で起動',
+  'vp.proven': 'PoniaIdent の実績：{core} で動作 ✓',
+  'v.proven_skipped': '{n} 件は実績があるためスキップ',
   'vr.ok': '動く',
   'vr.partial': 'ほとんど動かない',
   'vr.fail': '動かない',

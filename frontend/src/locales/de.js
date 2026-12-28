@@ -150,6 +150,8 @@ export default {
   'vf.bios': 'BIOS',
   'vp.ok': 'Läuft mit {core}',
   'vp.started': 'Startet mit {core}',
+  'vp.proven': 'Von PoniaIdent belegt: läuft mit {core} ✓',
+  'v.proven_skipped': '{n} bereits belegt, übersprungen',
   'vr.ok': 'Läuft',
   'vr.partial': 'Bewegt sich kaum',
   'vr.fail': 'Läuft nicht',

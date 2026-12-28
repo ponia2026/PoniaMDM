@@ -161,6 +161,7 @@ const filesText = r => r.files === 'missing' ? t('vf.missing', { n: r.missing.le
 const filesCls = r => ({ complete: 'ok', missing: 'warn', needs: 'err', unknown: 'mut', bios: 'mut' })[r.files]
 const playText = r => {
   if (!r.verdict) return t('vr.untested')
+  if (r.proven && !Object.keys(r.runs || {}).length) return t('vp.proven', { core: r.proven })
   const good = Object.entries(r.runs).filter(([, x]) => (x.human || x.auto) === 'ok').map(([c]) => c)
   if (r.verdict === 'ok') return t(Object.values(r.runs).some(x => x.human === 'ok') ? 'vp.ok' : 'vp.started', { core: good[0] })
   if (r.verdict !== 'fail') return t('vr.' + r.verdict)
@@ -244,7 +245,8 @@ const progress = computed(() => {
   const j = st.value.job
   if (!j.running) return ''
   if (j.kind === 'scan') return t('v.scanning', { n: j.done, file: j.current })
-  return t('v.running2', { f: Math.min(j.files_done + 1, j.files), ft: j.files, n: Math.min(j.done + 1, j.total), total: j.total, what: j.current })
+  const line = t('v.running2', { f: Math.min(j.files_done + 1, j.files), ft: j.files, n: Math.min(j.done + 1, j.total), total: j.total, what: j.current })
+  return j.proven ? line + ' · ' + t('v.proven_skipped', { n: j.proven }) : line
 })
 
 onMounted(async () => {

@@ -150,6 +150,8 @@ export default {
   'vf.bios': 'BIOS',
   'vp.ok': 'Работает: {core}',
   'vp.started': 'Запускается: {core}',
+  'vp.proven': 'Подтверждено PoniaIdent: работает на {core} ✓',
+  'v.proven_skipped': '{n} уже подтверждены, пропущены',
   'vr.ok': 'Работает',
   'vr.partial': 'Почти не двигается',
   'vr.fail': 'Не работает',

@@ -150,6 +150,8 @@ export default {
   'vf.bios': 'BIOS',
   'vp.ok': 'Runs on {core}',
   'vp.started': 'Starts on {core}',
+  'vp.proven': 'Proven by PoniaIdent: plays on {core} ✓',
+  'v.proven_skipped': '{n} already proven, skipped',
   'vr.ok': 'Runs',
   'vr.partial': 'Barely moves',
   'vr.fail': 'Won’t run',

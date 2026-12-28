@@ -151,3 +151,14 @@ def test_bios_and_other_platform_folders_are_not_arcade():
     assert verify._not_arcade_folder("snes") and verify._not_arcade_folder("famicom")
     for ok in ("", "arcade", "mame", "fbneo", "pgm2", "FBNEO ACT hack", "MAME FLY V"):
         assert not verify._not_arcade_folder(ok), ok
+
+
+def test_proven_by_published_runs_needs_no_run(tmp_path, monkeypatch):
+    row = {"cores": ["fbneo", "mamearcade"], "l3": {"fbneo": {"ok": 3, "fails": 0, "other_target": False}}}
+    assert verify._proven_core(row) == "fbneo"
+    row["l3"]["fbneo"]["fails"] = 1
+    assert verify._proven_core(row) == ""
+    assert verify._proven_core({"cores": ["fbneo"], "l3": {"fbneo": {"ok": 2, "fails": 0, "other_target": True}}}) == ""
+    r = {"cores": ["fbneo"], "l3": {"fbneo": {"ok": 2, "fails": 0}}, "runs": {}, "verdict": "", "files": "complete"}
+    verify._refresh(r)
+    assert r["verdict"] == "ok" and r["proven"] == "fbneo"

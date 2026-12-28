@@ -156,6 +156,8 @@ export default {
   'vf.bios': 'BIOS',
   'vp.ok': '{core} 能玩',
   'vp.started': '{core} 能启动',
+  'vp.proven': 'PoniaIdent 实证：{core} 能玩 ✓',
+  'v.proven_skipped': '{n} 个已有实证，略过',
   'vr.ok': '能玩',
   'vr.partial': '画面几乎不动',
   'vr.fail': '不能玩',
