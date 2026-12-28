@@ -1,8 +1,6 @@
 name: Build Windows exe
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
