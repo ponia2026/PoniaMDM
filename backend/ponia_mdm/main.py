@@ -135,7 +135,7 @@ class VerifyPlay(BaseModel):
 
 @app.post("/api/verify/play")
 def verify_play(req: VerifyPlay):
-    return {"started": VERIFIER.play(req.path, req.core, req.bios_dir)}
+    return VERIFIER.play(req.path, req.core, req.bios_dir)
 
 
 @app.post("/api/verify/cancel")

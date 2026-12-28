@@ -93,6 +93,11 @@ const foldSet = ref(false)
 const games = computed(() => st.value.rows.filter(r => r.files !== 'bios'))
 const biosN = computed(() => st.value.rows.length - games.value.length)
 const runnableN = computed(() => games.value.filter(runnable).length)
+// Where the listed files stand: proven by published runs, run here, or still waiting for a run.
+const ranHere = r => Object.keys(r.runs || {}).length > 0
+const provenN = computed(() => games.value.filter(r => r.proven && !ranHere(r)).length)
+const testedN = computed(() => games.value.filter(ranHere).length)
+const todoN = computed(() => games.value.filter(r => runnable(r) && !r.proven && !ranHere(r)).length)
 const cancel = () => api('/api/verify/cancel', {}).catch(() => {})
 const wrote = ref('')
 async function writeback() {
@@ -211,7 +216,11 @@ async function playGame() {
   try {
     const d = await api('/api/verify/play', { path: open.value, core: playCore.value || (detail.value.cores[0] || ''),
       bios_dir: props.cfg.bios || '' })
-    if (!d.started) err.value = t('v.play_fail')
+    if (!d.started) {
+      const key = 'stage.' + d.stage
+      const why = d.stage === 'load' ? t('v.play_why_load') : t(key) !== key ? t(key) : t('v.play_why_other')
+      err.value = t('v.play_fail2', { core: playCore.value, why }) + (d.reason ? ' (' + d.reason + ')' : '')
+    }
   } catch (e) { err.value = errText(e) }
 }
 async function confirm(v) {
@@ -309,7 +318,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
         <template v-else>{{ t('v.export_none') }}</template>
         <span v-if="exported.skipped"> {{ t('v.export_skipped', { n: exported.skipped }) }}</span>
       </p>
-      <p class="hint" v-if="st.rows.length">{{ t('v.breakdown', { total: games.length, bios: biosN, run: runnableN, rest: games.length - runnableN }) }}<template v-if="st.ignored"> {{ t('v.ignored', { n: st.ignored }) }}</template></p>
+      <p class="hint" v-if="st.rows.length">{{ t('v.breakdown2', { total: games.length, bios: biosN, proven: provenN, tested: testedN, todo: todoN }) }}<template v-if="games.length - runnableN"> {{ t('v.nocore_note', { n: games.length - runnableN }) }}</template><template v-if="st.ignored"> {{ t('v.ignored', { n: st.ignored }) }}</template></p>
       <div class="row chips">
         <button v-for="f in FILTERS" :key="f" class="chip" :class="['c-' + f, { on: filter === f }]" @click="filter = f">{{ t('vfl.' + f) }} {{ counts[f] }}</button>
       </div>
@@ -343,7 +352,7 @@ onUnmounted(() => { clearTimeout(timer); window.removeEventListener('resize', me
 
       <div class="detail box" v-if="detail">
         <div class="row between">
-          <b class="dtitle" :title="detail.title || detail.file">{{ detail.title || detail.file }}</b>
+          <b class="dname" :title="detail.title || detail.file">{{ detail.title || detail.file }}</b>
           <button class="x" :aria-label="t('about.close')" @click="open = ''">×</button>
         </div>
         <p class="hint">{{ detail.path }}</p>
@@ -409,7 +418,7 @@ button.stop:hover:not(:disabled) { background:var(--err); color:#fff; filter:bri
 .vsplit { display:flex; gap:10px; flex:1 1 0; min-height:220px }
 .vleft { flex:1 1 0; min-width:0; min-height:0; display:flex; flex-direction:column }
 .vsplit.two .vleft { flex:1 1 52% }
-.dtitle { flex:1 1 0; min-width:0; max-height:3.2em; overflow-y:auto; word-break:break-word }
+.detail .dname { flex:1 1 0; min-width:0; max-height:3.2em; overflow-y:auto; word-break:break-word }
 .detail .x { flex:0 0 auto; align-self:flex-start }
 .vsplit .detail { flex:0 0 46%; min-width:0; margin-top:0; overflow-y:auto }
 .between { justify-content:space-between }

@@ -104,7 +104,7 @@ def test_tree_parent_never_replaces_a_bios_folder_file(tmp_path, monkeypatch):
 def test_play_needs_a_known_core_and_game(tmp_path, monkeypatch):
     from ponia_mdm import l3
     monkeypatch.setenv("PONIA_L3_WORK", str(tmp_path / "work"))
-    assert l3.play("nosuchcore", str(tmp_path / "x.zip")) is False
+    assert l3.play("nosuchcore", str(tmp_path / "x.zip"))["started"] is False
 
 
 def test_sync_bios_clears_stale_files_only_when_the_folder_changed(tmp_path, monkeypatch):

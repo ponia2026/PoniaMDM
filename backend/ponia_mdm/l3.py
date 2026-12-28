@@ -214,23 +214,51 @@ _player = None
 
 
 def play(core, game_path, title=""):
-    """Opens the game in a window of its own (one at a time: a new one closes the previous). False when the
-    core, the game or the runner is missing."""
+    """Opens the game in a window of its own (one at a time: a new one closes the previous).
+    Returns {"started": True}; when the core cannot open the game the program ends within moments and the answer
+    says why: {"started": False, "stage": the last stage it reached, "reason": the end of its log}."""
     global _player
     lib = core_path(core)
     if not (os.path.isfile(lib) and os.path.isfile(game_path) and os.path.isfile(runner_path())):
-        return False
+        return {"started": False, "stage": "missing", "reason": ""}
     if _player is not None and _player.poll() is None:
         _player.kill()
     system_dir = os.path.join(work_dir(), "system")
     os.makedirs(system_dir, exist_ok=True)
     cmd = [runner_path(), lib, game_path, "--play", "--title", title or os.path.basename(game_path),
            "--system-dir", system_dir, "--save-dir", system_dir]
-    kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "cwd": work_dir()}
+    out, err = tempfile.TemporaryFile(), tempfile.TemporaryFile()
+    kw = {"stdin": subprocess.DEVNULL, "stdout": out, "stderr": err, "cwd": work_dir()}
     if sys.platform == "win32":
         kw["creationflags"] = 0x08000000
     _player = subprocess.Popen(cmd, **kw)
-    return True
+    try:
+        _player.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        out.close()
+        err.close()
+        return {"started": True}                  # still running: the window is open
+    stage, reason = "core_init", ""
+    try:
+        out.seek(0)
+        for line in out.read().decode("utf-8", errors="replace").splitlines():
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if "stage" in obj:
+                stage = obj["stage"]
+            elif obj.get("fail_stage"):
+                stage = obj["fail_stage"]
+        err.seek(0, os.SEEK_END)
+        err.seek(max(0, err.tell() - 300))
+        reason = " ".join(err.read().decode("utf-8", errors="replace").split())[-200:]
+    except OSError:
+        pass
+    finally:
+        out.close()
+        err.close()
+    return {"started": False, "stage": stage, "reason": reason}
 
 
 def write_runs_csv(path, runs):

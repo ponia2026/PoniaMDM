@@ -498,7 +498,7 @@ class Verifier:
         with self._lock:
             row = self.rows.get(path)
             if not row or core not in (row.get("cores") or []):
-                return False
+                return {"started": False, "stage": "missing", "reason": ""}
             by_name = {}
             for q in self.rows:
                 by_name.setdefault(os.path.basename(q).lower(), q)
